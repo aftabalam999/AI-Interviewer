@@ -16,6 +16,7 @@ export default function useAutosave({ id, load, save: send, onLoadError }) {
   const [saveState, setSaveState] = useState('saved'); // 'saved' | 'unsaved' | 'saving'
   const latest = useRef(null);  // what is on screen
   const savedAs = useRef(null); // what the server has
+  const running = useRef(Promise.resolve());
   const handleLoadError = useRef(onLoadError);
   handleLoadError.current = onLoadError;
 
@@ -40,7 +41,7 @@ export default function useAutosave({ id, load, save: send, onLoadError }) {
     setSaveState('unsaved');
   }, []);
 
-  const save = useCallback(async () => {
+  const saveNow = useCallback(async () => {
     const snapshot = latest.current;
     if (!snapshot || snapshot === savedAs.current) return true;
     setSaveState('saving');
@@ -55,6 +56,13 @@ export default function useAutosave({ id, load, save: send, onLoadError }) {
       return false;
     }
   }, [id, send]);
+
+  // One save at a time: on a slow connection an older save could otherwise
+  // arrive last and overwrite a newer one
+  const save = useCallback(() => {
+    running.current = running.current.then(saveNow);
+    return running.current;
+  }, [saveNow]);
 
   useEffect(() => {
     const timer = setInterval(save, AUTOSAVE_MS);

@@ -1,5 +1,7 @@
 jest.mock('../src/services/resumeImport.service', () => ({}));
 const { makeSlug } = require('../src/controllers/portfolio.controller');
+const { pickLook, THEMES } = require('../src/services/portfolioLook.service');
+const { cleanContent } = require('../src/services/resumeContent.service');
 const Portfolio = require('../src/models/Portfolio.model');
 
 const slugError = (slug) => new Portfolio({ slug }).validate().then(() => undefined, (err) => err.errors.slug);
@@ -21,4 +23,14 @@ test('a new portfolio is private and hides the phone number', () => {
   const portfolio = new Portfolio({});
   expect(portfolio.published).toBe(false);
   expect(portfolio.showPhone).toBe(false);
+});
+
+test('the first look fits the profession and differs between people', () => {
+  const look = (fullName, headline) => pickLook(cleanContent({ fullName, headline }));
+  expect(look('Asha', 'Graphic Designer')).toEqual(look('Asha', 'Graphic Designer'));
+  expect(['studio', 'poster', 'swiss']).toContain(look('Asha', 'Graphic Designer').theme);
+  expect(look('Asha', '').theme).not.toBe('manual');
+  const looks = new Set(Array.from({ length: 60 }, (_, i) => JSON.stringify(look(`Person ${i}`, 'Software Engineer'))));
+  expect(looks.size).toBeGreaterThan(12);
+  expect(THEMES).toContain(look('Asha', 'Software Engineer').theme);
 });

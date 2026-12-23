@@ -4,7 +4,7 @@ import { ExternalLink, Globe, Pencil, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { builtResumeAPI, portfolioAPI, resumeAPI } from '@/services/api';
 import ResumeSourcePicker from '@/features/resume-import/ResumeSourcePicker';
-import { THEMES } from '@/features/portfolio/themes';
+import { THEMES, resolveTheme } from '@/features/portfolio/themes';
 
 export default function PortfolioPage() {
   const navigate = useNavigate();
@@ -81,7 +81,7 @@ export default function PortfolioPage() {
                   <p className="text-white font-medium truncate">/p/{p.slug}</p>
                   <p className="text-xs text-slate-500 mt-1">
                     <span className={`badge mr-2 ${p.published ? 'badge-success' : 'badge-slate'}`}>{p.published ? 'Public' : 'Private'}</span>
-                    {THEMES.find((t) => t.id === p.theme)?.name}
+                    {THEMES.find((t) => t.id === resolveTheme(p.theme))?.name}
                   </p>
                 </div>
                 {p.published && (

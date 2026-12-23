@@ -8,9 +8,16 @@ import { buildSite } from '@/features/portfolio/buildSite';
 function Website({ portfolio }) {
   const host = useRef(null);
   useEffect(() => {
-    const { body, css } = buildSite(portfolio); // escapes everything the owner typed
+    const { body, css, fonts } = buildSite(portfolio); // escapes everything the owner typed
     const root = host.current.shadowRoot || host.current.attachShadow({ mode: 'open' });
     root.innerHTML = `<style>${css}</style>${body}`;
+
+    // Browsers ignore font files declared inside a shadow root
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = fonts;
+    document.head.append(link);
+    return () => link.remove();
   }, [portfolio]);
   return <div ref={host} />;
 }
