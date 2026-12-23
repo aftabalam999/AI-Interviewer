@@ -14,6 +14,7 @@ const helmet     = require('helmet');
 const morgan     = require('morgan');
 const rateLimit  = require('express-rate-limit');
 const compression = require('compression');
+const mongoose   = require('mongoose');
 
 const connectDB      = require('./config/db');
 const errorHandler   = require('./middleware/errorHandler');
@@ -112,6 +113,16 @@ if (process.env.NODE_ENV !== 'test') {
 app.get('/api/health', (_req, res) =>
   res.status(200).json({ success: true, message: 'OK', timestamp: new Date().toISOString() })
 );
+
+// Readiness: 503 while the database is unreachable. Used by the production check.
+app.get('/api/health/ready', (_req, res) => {
+  const database = mongoose.connection.readyState === 1;
+  res.status(database ? 200 : 503).json({
+    success: database,
+    database: database ? 'connected' : 'disconnected',
+    commit: process.env.RENDER_GIT_COMMIT || null, // set by Render on every deploy
+  });
+});
 
 // ─── API Routes ────────────────────────────────────────────────────
 app.use('/api/auth',       authRoutes);
