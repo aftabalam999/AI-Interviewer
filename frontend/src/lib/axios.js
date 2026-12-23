@@ -109,8 +109,11 @@ api.interceptors.response.use(
 
     } catch (refreshError) {
       processQueue(refreshError, null);
-      localStorage.removeItem('ai-interview-auth');
-      window.dispatchEvent(new Event('auth:logout'));
+      // Offline or a restarting server is no reason to sign the user out
+      if (refreshError.response?.status === 401 || refreshError.response?.status === 403) {
+        localStorage.removeItem('ai-interview-auth');
+        window.dispatchEvent(new Event('auth:logout'));
+      }
       return Promise.reject(refreshError);
 
     } finally {

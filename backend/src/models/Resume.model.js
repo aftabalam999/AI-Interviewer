@@ -58,14 +58,13 @@ const resumeSchema = new mongoose.Schema(
 );
 
 // Ensure only one default resume per user
-resumeSchema.pre('save', async function (next) {
+resumeSchema.pre('save', async function () {
   if (this.isDefault) {
     await this.constructor.updateMany(
       { userId: this.userId, _id: { $ne: this._id } },
       { isDefault: false }
     );
   }
-  next();
 });
 
 module.exports = mongoose.model('Resume', resumeSchema);

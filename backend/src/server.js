@@ -22,30 +22,29 @@ const server = app.listen(PORT, () => {
 
 // Initialize WebSocket for real-time AI interviews
 const initSocket = require('./socket');
-initSocket(server);
+const io = initSocket(server);
 
-// ─── Graceful Shutdown: unhandled promise rejections ──────────────
+// ─── Shutdown ──────────────────────────────────────────────────────
+// Open sockets can keep server.close() waiting forever, which would leave a
+// process that accepts nothing but never restarts. Hence the time limit.
+const shutdown = (exitCode) => {
+  setTimeout(() => process.exit(exitCode), 8000).unref();
+  io.close(() => process.exit(exitCode)); // also closes the HTTP server
+};
+
 process.on('unhandledRejection', (err) => {
-  logger.error(`💥 Unhandled Rejection: ${err.name} — ${err.message}`);
-  server.close(() => {
-    logger.warn('Server closed after unhandledRejection. Exiting...');
-    process.exit(1);
-  });
+  logger.error(`💥 Unhandled Rejection: ${err?.stack || err}`);
+  shutdown(1);
 });
 
-// ─── Graceful Shutdown: uncaught sync exceptions ──────────────────
 process.on('uncaughtException', (err) => {
-  logger.error(`💥 Uncaught Exception: ${err.name} — ${err.message}`);
+  logger.error(`💥 Uncaught Exception: ${err.stack}`);
   process.exit(1);
 });
 
-// ─── Graceful Shutdown: SIGTERM (Docker / Heroku / Render) ────────
 process.on('SIGTERM', () => {
   logger.info('SIGTERM received. Shutting down gracefully...');
-  server.close(() => {
-    logger.info('Process terminated.');
-    process.exit(0);
-  });
+  shutdown(0);
 });
 
 module.exports = server;

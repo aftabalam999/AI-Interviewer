@@ -8,6 +8,16 @@ const { chunkResumeAndJD, estimateTokens } = require('../services/chunking.servi
 const { normalizeText } = require('../utils/normalizer');
 
 
+const MAX_RESUMES = 20;
+
+// Runs before the file is sent to storage
+exports.checkResumeLimit = async (req, res, next) => {
+  if (await Resume.countDocuments({ userId: req.user._id }) >= MAX_RESUMES) {
+    return next(new AppError(`You can keep up to ${MAX_RESUMES} resumes. Delete one first.`, 400));
+  }
+  next();
+};
+
 // ─── POST /api/resumes/upload ─────────────────────────────────────
 exports.uploadResume = async (req, res, next) => {
   if (!req.file) {

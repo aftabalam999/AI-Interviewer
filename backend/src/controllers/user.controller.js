@@ -1,6 +1,5 @@
 const User = require('../models/User.model');
 const Session = require('../models/Session.model');
-const AppError = require('../utils/AppError');
 
 // ─── GET /api/users/profile ───────────────────────────────────────
 exports.getProfile = async (req, res) => {
@@ -11,7 +10,7 @@ exports.getProfile = async (req, res) => {
 };
 
 // ─── PUT /api/users/profile ───────────────────────────────────────
-exports.updateProfile = async (req, res, next) => {
+exports.updateProfile = async (req, res) => {
   const { name, avatar } = req.body;
 
   const allowedFields = {};
@@ -19,34 +18,11 @@ exports.updateProfile = async (req, res, next) => {
   if (typeof avatar === 'string' && /^https:\/\//i.test(avatar)) allowedFields.avatar = avatar;
 
   const user = await User.findByIdAndUpdate(req.user._id, allowedFields, {
-    new: true,
+    returnDocument: 'after',
     runValidators: true,
   });
 
   res.status(200).json({ success: true, user });
-};
-
-// ─── PUT /api/users/change-password ───────────────────────────────
-exports.changePassword = async (req, res, next) => {
-  const { currentPassword, newPassword } = req.body;
-
-  if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
-    return next(new AppError('Current and new password are required.', 400));
-  }
-  if (newPassword.length < 8 || !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(newPassword)) {
-    return next(new AppError('New password needs at least 8 characters with uppercase, lowercase, and a number.', 400));
-  }
-
-  const user = await User.findById(req.user._id).select('+password');
-  if (!(await user.comparePassword(currentPassword))) {
-    return next(new AppError('Current password is incorrect.', 400));
-  }
-
-  user.password = newPassword;
-  user.passwordChangedAt = new Date();
-  await user.save();
-
-  res.status(200).json({ success: true, message: 'Password updated successfully.' });
 };
 
 // ─── GET /api/users/dashboard ─────────────────────────────────────

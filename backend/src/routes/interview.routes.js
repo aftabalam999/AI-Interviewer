@@ -3,6 +3,7 @@ const { body } = require('express-validator');
 const router = express.Router();
 const { protect } = require('../middleware/auth.middleware');
 const validate = require('../middleware/validate');
+const { aiLimiter } = require('../middleware/rateLimits');
 const {
   createInterview,
   generateQuestions,
@@ -12,7 +13,11 @@ const {
 } = require('../controllers/interview.controller');
 
 const createValidation = [
-  body('jobTitle').trim().notEmpty().withMessage('Job title is required'),
+  body('jobTitle').trim().notEmpty().withMessage('Job title is required')
+    .isLength({ max: 200 }).withMessage('Job title cannot exceed 200 characters'),
+  body('company')
+    .optional({ values: 'falsy' })
+    .isString().isLength({ max: 200 }).withMessage('Company cannot exceed 200 characters'),
   body('jobDescription').trim().notEmpty().withMessage('Job description is required')
     .isLength({ min: 50 }).withMessage('Job description must be at least 50 characters')
     .isLength({ max: 5000 }).withMessage('Job description cannot exceed 5000 characters'),
@@ -37,7 +42,7 @@ router.use(protect);
 router.get('/', getMyInterviews);
 router.post('/', createValidation, validate, createInterview);
 router.get('/:id', getInterviewById);
-router.post('/:id/generate', generateQuestions);
+router.post('/:id/generate', aiLimiter, generateQuestions);
 router.delete('/:id', deleteInterview);
 
 module.exports = router;

@@ -12,12 +12,12 @@ const express    = require('express');
 const cors       = require('cors');
 const helmet     = require('helmet');
 const morgan     = require('morgan');
-const rateLimit  = require('express-rate-limit');
 const compression = require('compression');
 const mongoose   = require('mongoose');
 
 const connectDB      = require('./config/db');
 const errorHandler   = require('./middleware/errorHandler');
+const { apiLimiter } = require('./middleware/rateLimits');
 
 // Route Imports
 const authRoutes      = require('./routes/auth.routes');
@@ -83,23 +83,7 @@ app.use(cors({
 
 
 // ─── Rate Limiting ─────────────────────────────────────────────────
-app.use('/api/', rateLimit({
-  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
-  max:      parseInt(process.env.RATE_LIMIT_MAX)        || 100,
-  standardHeaders: true,
-  legacyHeaders:   false,
-  message: { success: false, message: 'Too many requests. Please try again later.' },
-}));
-
-// Failed logins and registrations get a much tighter limit (password guessing).
-app.use(['/api/auth/login', '/api/auth/register'], rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 10,
-  skipSuccessfulRequests: true,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, message: 'Too many attempts. Please try again in 15 minutes.' },
-}));
+app.use('/api/', apiLimiter);
 
 // ─── Body Parsers ──────────────────────────────────────────────────
 app.use(express.json({ limit: '1mb' }));

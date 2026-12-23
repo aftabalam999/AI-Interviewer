@@ -1,11 +1,12 @@
-const { validationResult } = require('express-validator');
 const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
 const axios = require('axios');
 const User = require('../models/User.model');
 const AppError = require('../utils/AppError');
-const { generateAccessToken, generateRefreshToken, sendTokenResponse } = require('../utils/jwt.utils');
+const { generateAccessToken, generateRefreshToken } = require('../utils/jwt.utils');
 const { ADMIN_ROLES } = require('../middleware/rbac');
 const { audit } = require('../utils/audit');
+const logger = require('../config/logger');
 
 const isAdminEmail = (email) => {
   const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
@@ -69,24 +70,22 @@ exports.googleCallback = async (req, res) => {
       user = await User.create({
         name: (profile.name?.trim().length >= 2 ? profile.name.trim() : `User ${profile.email.split('@')[0]}`).slice(0, 50),
         email: profile.email,
-        password: crypto.randomBytes(32).toString('hex'),
         avatar: profile.picture || null,
         googleId: profile.sub,
       });
     } else if (!user.googleId) {
-      // Registration does not verify emails, so somebody else may have created this
-      // account first. Google has now proven who owns the address: drop the old
-      // password and every session opened with it.
+      // Accounts from before Google sign-in were created without verifying the email,
+      // possibly by somebody else. Google has now proven who owns the address, so
+      // end every session that was opened earlier.
       user.googleId = profile.sub;
-      user.password = crypto.randomBytes(32).toString('hex');
-      user.passwordChangedAt = new Date();
+      user.sessionsValidFrom = new Date();
     }
 
     if (!user.isActive || user.isBanned) {
       return res.redirect(`${clientUrl}/register?googleError=inactive`);
     }
 
-    // Only here: Google has verified the address, which registration never does.
+    // Safe because Google has verified the address
     if (isAdminEmail(profile.email)) user.role = 'super_admin';
 
     user.lastLogin = new Date();
@@ -103,78 +102,24 @@ exports.googleCallback = async (req, res) => {
     const refreshToken = generateRefreshToken(user._id);
     return res.redirect(`${clientUrl}/auth/callback#accessToken=${encodeURIComponent(accessToken)}&refreshToken=${encodeURIComponent(refreshToken)}`);
   } catch (error) {
-    console.error('Google OAuth failed:', error.response?.data || error.message);
+    logger.error(`Google sign-in failed: ${JSON.stringify(error.response?.data) || error.message}`);
     return res.redirect(`${clientUrl}/register?googleError=failed`);
   }
 };
 
-// ─── POST /api/auth/register ───────────────────────────────────────
-exports.register = async (req, res, next) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    return next(new AppError(errors.array()[0].msg, 400));
-  }
-
-  const { name, email, password } = req.body;
-
-  const existingUser = await User.findOne({ email });
-  if (existingUser) {
-    return next(new AppError('An account with this email already exists.', 409));
-  }
-
-  // Self-registration only ever creates candidates; admins sign in with Google.
-  const user = await User.create({ name, email, password });
-  sendTokenResponse(user, 201, res);
-};
-
-// ─── POST /api/auth/login ─────────────────────────────────────────
-exports.login = async (req, res, next) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    return next(new AppError(errors.array()[0].msg, 400));
-  }
-
-  const { email, password } = req.body;
-
-  const user = await User.findOne({ email }).select('+password');
-  if (!user || !(await user.comparePassword(password))) {
-    return next(new AppError('Invalid email or password.', 401));
-  }
-
-  // Staff accounts have no usable password: a leaked one must not open the admin panel
-  if (ADMIN_ROLES.includes(user.role)) {
-    return next(new AppError('Please sign in with Google.', 403));
-  }
-
-  if (!user.isActive) {
-    return next(new AppError('Your account has been deactivated.', 403));
-  }
-
-  if (user.isBanned) {
-    return next(new AppError('Your account has been banned due to violation of terms.', 403));
-  }
-
-  // Update last login
-  user.lastLogin = new Date();
-  await user.save({ validateBeforeSave: false });
-
-  sendTokenResponse(user, 200, res);
-};
-
 // ─── POST /api/auth/refresh ────────────────────────────────────────
 exports.refreshToken = async (req, res, next) => {
-  const jwt = require('jsonwebtoken');
   const { refreshToken } = req.body;
 
-  if (!refreshToken) {
+  if (typeof refreshToken !== 'string' || !refreshToken) {
     return next(new AppError('Refresh token is required.', 400));
   }
 
   try {
     const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
-    const user = await User.findById(decoded.id).select('+passwordChangedAt');
+    const user = await User.findById(decoded.id).select('+sessionsValidFrom');
     if (!user) return next(new AppError('User no longer exists.', 401));
-    if (!user.isActive || user.isBanned || user.changedPasswordAfter(decoded.iat)) {
+    if (!user.isActive || user.isBanned || user.sessionEndedAfter(decoded.iat)) {
       return next(new AppError('Session is no longer valid. Please log in again.', 401));
     }
 

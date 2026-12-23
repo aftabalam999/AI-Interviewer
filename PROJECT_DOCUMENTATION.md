@@ -17,7 +17,7 @@ The root `package.json` provides commands for installing and running both applic
 
 - Node.js with Express
 - MongoDB with Mongoose
-- JWT access and refresh tokens with bcrypt password hashing
+- JWT access and refresh tokens and Google sign-in
 - Groq for chat completions and interview-related AI tasks
 - OpenAI embeddings through LangChain for retrieval-augmented generation
 - Socket.io for streamed interview follow-up responses
@@ -87,7 +87,7 @@ AI-Interviewer/
 
 ### Requirements
 
-- Node.js 18 or newer
+- Node.js 22
 - MongoDB, local or hosted
 - Groq API access
 - OpenAI API access for embeddings
@@ -186,7 +186,7 @@ GET /api/health
 | Prefix | Responsibility |
 | --- | --- |
 | `/api/auth` | Registration, login, refresh, current-user lookup, and logout |
-| `/api/users` | Profile, password, dashboard statistics, and user account operations |
+| `/api/users` | Profile, dashboard statistics, and user account operations |
 | `/api/resumes` | Upload, parse, list, delete, default selection, and chunk preview |
 | `/api/interviews` | Interview creation, question generation, retrieval, listing, and deletion |
 | `/api/sessions` | Start sessions, save answers, complete sessions, and retrieve results |
@@ -309,7 +309,6 @@ The current RAG implementation uses OpenAI `text-embedding-3-small`, cosine simi
 - Confirm `CLIENT_URL` and the frontend API URL match the deployment topology.
 - Rate limiting is applied to `/api/`; its window and maximum can be configured with `RATE_LIMIT_WINDOW_MS` and `RATE_LIMIT_MAX`.
 - MongoDB connection errors are logged by the current implementation; the server may continue starting and fail later requests.
-- Review `backend/src/scripts/seedAdmin.js` before use because it contains administrative account setup behavior and a hard-coded password pattern.
 - Validate and authorize Socket.io events if live interview sessions are exposed beyond a trusted client.
 
 ## 12. Known Implementation Differences

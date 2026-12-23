@@ -1,5 +1,4 @@
 const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
 
 const userSchema = new mongoose.Schema(
   {
@@ -17,12 +16,6 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
       match: [/^\S+@\S+\.\S+$/, 'Please enter a valid email'],
-    },
-    password: {
-      type: String,
-      required: [true, 'Password is required'],
-      minlength: [8, 'Password must be at least 8 characters'],
-      select: false,
     },
     role: {
       type: String,
@@ -54,9 +47,9 @@ const userSchema = new mongoose.Schema(
       default: null,
       select: false,
     },
-    passwordChangedAt: Date,
-    refreshToken: {
-      type: String,
+    // Tokens issued before this moment are refused
+    sessionsValidFrom: {
+      type: Date,
       select: false,
     },
   },
@@ -80,24 +73,10 @@ userSchema.virtual('sessions', {
   foreignField: 'userId',
 });
 
-// ─── Pre-save Hook: Hash Password ─────────────────────────────────
-userSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
-  this.password = await bcrypt.hash(this.password, 12);
-  next();
-});
-
 // ─── Methods ──────────────────────────────────────────────────────
-userSchema.methods.comparePassword = async function (candidatePassword) {
-  return bcrypt.compare(candidatePassword, this.password);
-};
-
-userSchema.methods.changedPasswordAfter = function (JWTTimestamp) {
-  if (this.passwordChangedAt) {
-    const changedTimestamp = parseInt(this.passwordChangedAt.getTime() / 1000, 10);
-    return JWTTimestamp < changedTimestamp;
-  }
-  return false;
+userSchema.methods.sessionEndedAfter = function (tokenIssuedAt) {
+  return Boolean(this.sessionsValidFrom)
+    && tokenIssuedAt < Math.floor(this.sessionsValidFrom.getTime() / 1000);
 };
 
 module.exports = mongoose.model('User', userSchema);

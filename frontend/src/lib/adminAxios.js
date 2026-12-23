@@ -112,8 +112,11 @@ adminApi.interceptors.response.use(
 
     } catch (refreshError) {
       processQueue(refreshError, null);
-      clearAdminAuth();
-      window.dispatchEvent(new Event('admin:logout'));
+      // Offline or a restarting server is no reason to sign the user out
+      if (refreshError.response?.status === 401 || refreshError.response?.status === 403) {
+        clearAdminAuth();
+        window.dispatchEvent(new Event('admin:logout'));
+      }
       return Promise.reject(refreshError);
 
     } finally {

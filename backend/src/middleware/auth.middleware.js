@@ -17,7 +17,7 @@ exports.protect = async (req, res, next) => {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    const user = await User.findById(decoded.id).select('+passwordChangedAt');
+    const user = await User.findById(decoded.id).select('+sessionsValidFrom');
     if (!user) {
       return next(new AppError('The user belonging to this token no longer exists.', 401));
     }
@@ -30,8 +30,8 @@ exports.protect = async (req, res, next) => {
       return next(new AppError('Your account has been banned due to violation of terms.', 403));
     }
 
-    if (user.changedPasswordAfter(decoded.iat)) {
-      return next(new AppError('Password recently changed. Please log in again.', 401));
+    if (user.sessionEndedAfter(decoded.iat)) {
+      return next(new AppError('Your session has ended. Please log in again.', 401));
     }
 
     req.user = user;
@@ -45,14 +45,4 @@ exports.protect = async (req, res, next) => {
     }
     return next(err);
   }
-};
-
-// ─── Restrict to Roles ─────────────────────────────────────────────
-exports.restrictTo = (...roles) => {
-  return (req, res, next) => {
-    if (!roles.includes(req.user.role)) {
-      return next(new AppError('You do not have permission to perform this action.', 403));
-    }
-    next();
-  };
 };

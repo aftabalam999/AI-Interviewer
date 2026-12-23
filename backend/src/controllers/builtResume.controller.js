@@ -76,7 +76,7 @@ exports.update = async (req, res, next) => {
       ...pickDesign(req.body),
       ...(req.body.content !== undefined && { content: cleanContent(req.body.content) }),
     },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   ).select('-content');
   if (!resume) return next(new AppError('Resume not found.', 404));
   res.status(200).json({ success: true, resume });
