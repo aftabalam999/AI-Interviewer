@@ -23,6 +23,7 @@ export default function Sidebar({ isOpen, onClose }) {
 
   const handleLogout = () => {
     logout();
+    window.dispatchEvent(new Event('admin:logout')); // staff are signed in to both
     toast.success('Logged out successfully');
     navigate('/login');
   };

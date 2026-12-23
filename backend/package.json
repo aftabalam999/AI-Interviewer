@@ -8,7 +8,6 @@
     "dev": "nodemon src/server.js",
     "build": "echo \"No build step required for backend\"",
     "test": "jest",
-    "seed:admin": "node src/scripts/seedAdmin.js",
     "clean:mock": "node src/scripts/removeMockData.js"
   },
   "dependencies": {

@@ -3,10 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import api from '@/lib/axios';
 import { useAuthStore } from '@/store/authStore';
+import { useAdminAuth } from '@/context';
+
+const STAFF_ROLES = ['super_admin', 'admin', 'support', 'content_manager'];
 
 export default function AuthCallbackPage() {
   const navigate = useNavigate();
   const completeLogin = useAuthStore((state) => state.completeLogin);
+  const { completeAdminLogin } = useAdminAuth();
 
   useEffect(() => {
     const completeGoogleLogin = async () => {
@@ -25,7 +29,12 @@ export default function AuthCallbackPage() {
           headers: { Authorization: `Bearer ${accessToken}` },
         });
         completeLogin({ user: data.user, accessToken, refreshToken });
-        navigate('/dashboard', { replace: true });
+        if (STAFF_ROLES.includes(data.user.role)) {
+          await completeAdminLogin({ accessToken, refreshToken });
+          navigate('/admin', { replace: true });
+        } else {
+          navigate('/dashboard', { replace: true });
+        }
       } catch {
         toast.error('Unable to complete Google sign-in.');
         navigate('/register', { replace: true });
@@ -33,7 +42,7 @@ export default function AuthCallbackPage() {
     };
 
     completeGoogleLogin();
-  }, [completeLogin, navigate]);
+  }, [completeLogin, completeAdminLogin, navigate]);
 
   return null;
 }

@@ -40,7 +40,7 @@ The project also includes a separate administrator console for managing users, i
 
 ### Administrator console
 
-- Admin authentication with separate admin tokens and role/permission checks
+- Google sign-in for admins, with separate admin sessions and role/permission checks
 - Dashboard statistics
 - User management and bulk user actions
 - Interview, session, and resume administration
@@ -225,7 +225,7 @@ The complete template is in [`backend/.env.example`](backend/.env.example).
 | `REDIS_HOST` / `REDIS_PORT` | No | Redis host configuration |
 | `GROQ_MODEL` | No | Groq model override |
 | `TRUST_PROXY` | No | Number of proxies in front of the API; default `1` in production, `0` otherwise |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Seeding only | Super admin created by `npm run seed:admin` |
+| `ADMIN_EMAIL` | For admin access | Signing in with Google as this address gives super admin access |
 
 Compression settings are also supported through `COMPRESSION_THRESHOLD_BYTES` and `COMPRESSION_LEVEL`.
 
@@ -270,7 +270,7 @@ All API routes are prefixed with `/api`.
 
 Admin routes are prefixed with `/api/admin` and use separate admin authentication:
 
-- `/admin/auth/*` — admin login, logout, refresh, and current-admin lookup
+- `/admin/auth/*` — admin logout, refresh, and current-admin lookup
 - `/admin/stats`
 - `/admin/users`
 - `/admin/interviews`
@@ -316,7 +316,6 @@ Individual write and destructive operations are protected by admin permissions; 
 | `npm start` | Start production server |
 | `npm run build` | Backend no-op build check |
 | `npm test` | Run Jest |
-| `npm run seed:admin` | Create the super admin or reset its password |
 | `npm run clean:mock` | List fake payments and logs left by older versions (`-- --delete` removes them) |
 
 ### Frontend
@@ -346,7 +345,7 @@ Set the repository variables `PROD_API_URL` and `PROD_WEB_URL` if the production
 - The chunk-preview route is only available outside production.
 - No payment processor is connected. A refund in the admin panel only updates the record; it does not move money.
 - Platform settings, interview templates, credits, and the ATS screen are stored or shown in the admin panel but do not affect interviews yet.
-- Earlier versions shipped a default admin password in this repository. If it was ever used, run `npm run seed:admin` with a new one.
+- Admins and other staff can only sign in with Google. Changing `ADMIN_EMAIL` does not demote the previous super admin; do that on the Users page.
 
 ## Security
 

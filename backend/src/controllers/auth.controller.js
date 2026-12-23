@@ -4,6 +4,13 @@ const axios = require('axios');
 const User = require('../models/User.model');
 const AppError = require('../utils/AppError');
 const { generateAccessToken, generateRefreshToken, sendTokenResponse } = require('../utils/jwt.utils');
+const { ADMIN_ROLES } = require('../middleware/rbac');
+const { audit } = require('../utils/audit');
+
+const isAdminEmail = (email) => {
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  return Boolean(adminEmail) && email.toLowerCase() === adminEmail;
+};
 
 const getGoogleRedirectUri = () => process.env.GOOGLE_REDIRECT_URI || 'http://localhost:5000/api/auth/google/callback';
 
@@ -53,7 +60,7 @@ exports.googleCallback = async (req, res) => {
     });
     const profile = profileResponse.data;
 
-    if (!profile.email || profile.email_verified === false) {
+    if (!profile.email || profile.email_verified !== true) {
       return res.redirect(`${clientUrl}/register?googleError=unverified`);
     }
 
@@ -66,7 +73,7 @@ exports.googleCallback = async (req, res) => {
         avatar: profile.picture || null,
         googleId: profile.sub,
       });
-    } else if (user.role === 'candidate' && !user.googleId) {
+    } else if (!user.googleId) {
       // Registration does not verify emails, so somebody else may have created this
       // account first. Google has now proven who owns the address: drop the old
       // password and every session opened with it.
@@ -79,8 +86,18 @@ exports.googleCallback = async (req, res) => {
       return res.redirect(`${clientUrl}/register?googleError=inactive`);
     }
 
+    // Only here: Google has verified the address, which registration never does.
+    if (isAdminEmail(profile.email)) user.role = 'super_admin';
+
     user.lastLogin = new Date();
     await user.save({ validateBeforeSave: false });
+
+    if (ADMIN_ROLES.includes(user.role)) {
+      await audit(req, {
+        category: 'auth', action: 'admin_login_success',
+        userId: user._id, details: `${user.email} signed in with Google.`,
+      });
+    }
 
     const accessToken = generateAccessToken(user._id);
     const refreshToken = generateRefreshToken(user._id);
@@ -105,7 +122,7 @@ exports.register = async (req, res, next) => {
     return next(new AppError('An account with this email already exists.', 409));
   }
 
-  // Self-registration only ever creates candidates; admins come from `npm run seed:admin`.
+  // Self-registration only ever creates candidates; admins sign in with Google.
   const user = await User.create({ name, email, password });
   sendTokenResponse(user, 201, res);
 };
@@ -122,6 +139,11 @@ exports.login = async (req, res, next) => {
   const user = await User.findOne({ email }).select('+password');
   if (!user || !(await user.comparePassword(password))) {
     return next(new AppError('Invalid email or password.', 401));
+  }
+
+  // Staff accounts have no usable password: a leaked one must not open the admin panel
+  if (ADMIN_ROLES.includes(user.role)) {
+    return next(new AppError('Please sign in with Google.', 403));
   }
 
   if (!user.isActive) {

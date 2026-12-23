@@ -51,7 +51,7 @@ export const clearAdminAuth = () => {
 adminApi.interceptors.request.use(
   (config) => {
     const { accessToken } = getAdminAuth();
-    if (accessToken) {
+    if (accessToken && !config.headers.Authorization) {
       config.headers.Authorization = `Bearer ${accessToken}`;
     }
     return config;
