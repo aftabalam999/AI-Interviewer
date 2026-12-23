@@ -7,7 +7,7 @@
  *  - Tab 2: Security & Keys (expiry dates, secret API tokens, rate throttlers).
  *  - Tab 3: AI Engine (Groq models selection, temperatures, token heights).
  *  - Tab 4: Cloud Storage (Providers routing: local disk, Cloudinary, AWS S3 buckets).
- *  - Tab 5: Feature Flags (Turn on/off system modules like ATS, career coach, scraper).
+ *  - Tab 5: Feature Flags (Turn on/off system modules like ATS, career coach).
  */
 
 import { useState, useEffect, useCallback } from 'react';

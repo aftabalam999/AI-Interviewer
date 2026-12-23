@@ -11,11 +11,11 @@
  * Usage (React hook):
  *   const debouncedQuery = useDebounce(searchInput, 400);
  *   useEffect(() => {
- *     if (debouncedQuery.trim()) fetchJobs(debouncedQuery);
+ *     if (debouncedQuery.trim()) search(debouncedQuery);
  *   }, [debouncedQuery]);
  *
  * Usage (plain):
- *   const debouncedSearch = debounce((q) => fetchJobs(q), 400);
+ *   const debouncedSearch = debounce((q) => search(q), 400);
  *   input.addEventListener('input', (e) => debouncedSearch(e.target.value));
  */
 
@@ -76,42 +76,3 @@ export function debounce(fn, delay = 400) {
 
   return debounced;
 }
-
-// ─── Usage Examples ───────────────────────────────────────────────────────────
-/*
-  ── React (hook) ──────────────────────────────────────────────────────────────
-
-  import { useDebounce } from '@/utils/useDebounce';
-
-  function JobSearchBar({ onSearch }) {
-    const [input, setInput] = useState('');
-    const debouncedInput = useDebounce(input, 400);
-
-    useEffect(() => {
-      if (debouncedInput.trim()) {
-        onSearch(debouncedInput);       // ← fires API call
-      }
-    }, [debouncedInput]);
-
-    return (
-      <input
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        placeholder="Search jobs…"
-      />
-    );
-  }
-
-  ── Vanilla JS ────────────────────────────────────────────────────────────────
-
-  import { debounce } from '@/utils/useDebounce';
-
-  const debouncedSearch = debounce(async (q) => {
-    const res  = await fetch(`/api/jobs/search?q=${encodeURIComponent(q)}&page=1`);
-    const data = await res.json();
-    renderResults(data.results);
-  }, 400);
-
-  document.getElementById('search-input')
-    .addEventListener('input', (e) => debouncedSearch(e.target.value));
-*/

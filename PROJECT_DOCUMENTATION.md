@@ -6,7 +6,7 @@ AI Interviewer is a full-stack platform for practicing job interviews with an AI
 
 The repository contains two applications:
 
-- `backend/`: Node.js and Express API, MongoDB persistence, AI integrations, job services, and Socket.io.
+- `backend/`: Node.js and Express API, MongoDB persistence, AI integrations, and Socket.io.
 - `frontend/`: React and Vite single-page application for candidate and administrator workflows.
 
 The root `package.json` provides commands for installing and running both applications together.
@@ -22,8 +22,6 @@ The root `package.json` provides commands for installing and running both applic
 - OpenAI embeddings through LangChain for retrieval-augmented generation
 - Socket.io for streamed interview follow-up responses
 - Cloudinary and Multer for resume file storage and uploads
-- Redis for caching and optional service support
-- PostgreSQL client for an alternative job data source
 - Helmet, CORS, rate limiting, compression, Morgan, and Winston for HTTP security and operations
 - Jest and Nodemon for testing and development
 
@@ -61,7 +59,7 @@ AI-Interviewer/
 |       |-- middleware/          Authentication, validation, uploads, errors, logging
 |       |-- models/              Mongoose schemas
 |       |-- routes/              API route definitions
-|       |-- services/            AI, job, RAG, sync, and business services
+|       |-- services/            AI, RAG, and storage services
 |       |-- scripts/              Operational scripts such as admin seeding
 |       `-- utils/               Shared errors, caching, normalization, and clients
 `-- frontend/
@@ -94,8 +92,6 @@ AI-Interviewer/
 - Groq API access
 - OpenAI API access for embeddings
 - Cloudinary account for resume storage
-- Redis if caching and background job services are enabled
-- PostgreSQL only if the PostgreSQL job source is used
 
 ### Install
 
@@ -129,7 +125,7 @@ CLOUDINARY_API_SECRET=replace-with-api-secret
 CLIENT_URL=http://localhost:5173
 ```
 
-Optional or feature-specific variables include `REDIS_ENABLED`, `REDIS_URL` or Redis host/port settings, `DATABASE_URL` or PostgreSQL connection variables, and compression settings.
+Optional or feature-specific variables include `ADMIN_EMAIL`, `TRUST_PROXY`, and compression settings.
 
 Typical frontend configuration:
 
@@ -177,7 +173,7 @@ The backend test script uses Jest. The repository currently contains the script 
 
 `backend/src/app.js` creates the Express application. It connects the database, configures Helmet, compression, CORS, rate limiting, JSON and URL-encoded parsers, Morgan logging, the health endpoint, API routes, a 404 handler, and the global error handler.
 
-`backend/src/server.js` loads environment variables, starts the HTTP server, connects Redis, starts job synchronization and cleanup schedulers, installs Socket.io, and handles process failures and shutdown signals.
+`backend/src/server.js` loads environment variables, starts the HTTP server, installs Socket.io, and handles process failures and shutdown signals.
 
 Health check:
 
@@ -194,10 +190,9 @@ GET /api/health
 | `/api/resumes` | Upload, parse, list, delete, default selection, and chunk preview |
 | `/api/interviews` | Interview creation, question generation, retrieval, listing, and deletion |
 | `/api/sessions` | Start sessions, save answers, complete sessions, and retrieve results |
-| `/api/jobs` | Job listings, live search, categories, and recommendations |
 | `/api/admin` | Admin authentication, CRUD screens, analytics, settings, logs, prompts, and operations |
 
-Routes delegate to controllers. Controllers handle request and response concerns, while services contain AI, job, retrieval, synchronization, and other business logic.
+Routes delegate to controllers. Controllers handle request and response concerns, while services contain AI, retrieval, and other business logic.
 
 ### Authentication and authorization
 
@@ -209,11 +204,11 @@ Admin requests use `adminAuth.middleware.js` and role/permission rules in `rbac.
 
 #### `config/`
 
-Contains MongoDB, Cloudinary, Groq, Redis, and Winston logger configuration. These modules centralize external service clients and connection behavior.
+Contains MongoDB, Cloudinary, Groq, and Winston logger configuration. These modules centralize external service clients and connection behavior.
 
 #### `controllers/`
 
-Contains request handlers for authentication, users, resumes, interviews, sessions, jobs, and the full admin area. Admin controllers cover analytics, authentication, jobs, logs, payments, plans, prompts, scraping, settings, and templates.
+Contains request handlers for authentication, users, resumes, interviews, sessions, and the full admin area. Admin controllers cover analytics, authentication, logs, payments, plans, prompts, settings, and templates.
 
 #### `middleware/`
 
@@ -227,9 +222,8 @@ The main Mongoose models are:
 - `Resume`: Cloudinary metadata, extracted text, parsed resume data, and ownership.
 - `Interview`: job details, configuration, generated question subdocuments, and status.
 - `Session`: submitted answers, answer scores, completion state, and final report.
-- `Job`: local or synchronized job listings.
 - `InterviewTemplate`, `Plan`, `Transaction`, and `WebhookLog`: product and billing-related data.
-- `AuditLog`, `ScraperConfig`, `ScraperLog`, `SystemPrompt`, and `SystemSetting`: administrative and operational data.
+- `AuditLog`, `SystemPrompt`, and `SystemSetting`: administrative and operational data.
 
 #### `services/`
 
@@ -237,7 +231,6 @@ The main Mongoose models are:
 - `chunking.service.js`: Splits resumes and job descriptions into useful context chunks.
 - `rag.service.js`: Creates embeddings, retrieves relevant chunks, and supplies context to generation.
 - `optimizer.service.js`: Improves search or interview queries before AI retrieval.
-- `jobSearchService.js`, `jobMatchService.js`, and `jobNormalizer.js`: Search, recommendation, normalization, and matching behavior.
 
 #### `utils/`
 
@@ -269,10 +262,9 @@ The important backend files are `resume.controller.js`, `interview.controller.js
 - `/interviews/:id/session`
 - `/sessions` and `/sessions/:id/results`
 - `/resumes`
-- `/jobs` and `/jobs/recommended`
 - `/profile`
 
-Admin routes include `/admin/login`, `/admin`, `/admin/users`, `/admin/jobs`, `/admin/interviews`, `/admin/sessions`, `/admin/resumes`, `/admin/ats`, `/admin/subscription`, `/admin/payments`, `/admin/analytics`, `/admin/settings`, `/admin/scraper`, `/admin/prompts`, and `/admin/logs`.
+Admin routes include `/admin/login`, `/admin`, `/admin/users`, `/admin/interviews`, `/admin/sessions`, `/admin/resumes`, `/admin/ats`, `/admin/subscription`, `/admin/payments`, `/admin/analytics`, `/admin/settings`, `/admin/prompts`, and `/admin/logs`.
 
 The main layouts are:
 
@@ -313,7 +305,7 @@ The current RAG implementation uses OpenAI `text-embedding-3-small`, cosine simi
 
 ## 11. Operations and Security Notes
 
-- Keep JWT, database, AI, Cloudinary, Redis, and PostgreSQL credentials outside source control.
+- Keep JWT, database, AI, and Cloudinary credentials outside source control.
 - Use strong, separate JWT secrets for access and refresh tokens.
 - Confirm `CLIENT_URL` and the frontend API URL match the deployment topology.
 - Rate limiting is applied to `/api/`; its window and maximum can be configured with `RATE_LIMIT_WINDOW_MS` and `RATE_LIMIT_MAX`.
@@ -325,7 +317,6 @@ The current RAG implementation uses OpenAI `text-embedding-3-small`, cosine simi
 
 The existing README and older backend notes describe parts of an earlier design. The current source should be treated as authoritative where they differ.
 
-- Current code includes both `redis` and `ioredis` dependencies and a Redis compatibility layer; the README only describes ioredis.
 - The RAG vector store is currently in memory, not a persisted vector database.
 - The admin payment area contains Stripe-oriented UI concepts, but no clear Stripe dependency or complete Stripe integration is present in the backend.
 - The admin ATS screen is currently a placeholder.

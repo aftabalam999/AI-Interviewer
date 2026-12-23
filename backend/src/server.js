@@ -13,22 +13,16 @@ require('dotenv').config({ override: true });
 const app = require('./app');
 const logger = require('./config/logger');
 
-const mongoose = require('mongoose');
-
 const PORT = process.env.PORT || 5000;
 
 // ─── Start HTTP server ─────────────────────────────────────────────
-const { connect: connectRedis } = require('./config/redis');
-
-const server = app.listen(PORT, async () => {
+const server = app.listen(PORT, () => {
   logger.info(`🚀 Server running in [${process.env.NODE_ENV}] mode on port ${PORT}`);
-  // Connect to Redis on server startup
-  await connectRedis();
 });
 
 // Initialize WebSocket for real-time AI interviews
 const initSocket = require('./socket');
-const io = initSocket(server);
+initSocket(server);
 
 // ─── Graceful Shutdown: unhandled promise rejections ──────────────
 process.on('unhandledRejection', (err) => {

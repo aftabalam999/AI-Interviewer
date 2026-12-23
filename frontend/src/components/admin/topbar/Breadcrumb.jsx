@@ -16,7 +16,6 @@ import { ChevronRight, Home } from 'lucide-react';
 const SEGMENT_LABELS = {
   admin:        'Admin',
   users:        'Users',
-  jobs:         'Jobs',
   interviews:   'Interviews',
   sessions:     'Sessions',
   resumes:      'Resumes',

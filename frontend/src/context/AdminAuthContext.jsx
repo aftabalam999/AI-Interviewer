@@ -172,17 +172,14 @@ export const AdminAuthProvider = ({ children }) => {
     super_admin: ['*'],
     admin: [
       'view:users', 'update:users',
-      'view:jobs', 'create:jobs', 'update:jobs', 'delete:jobs',
       'view:templates', 'create:templates', 'update:templates', 'delete:templates',
-      'view:payments', 'view:scraper', 'run:scraper',
+      'view:payments',
       'view:prompts', 'update:prompts',
       'view:logs', 'view:analytics', 'view:settings', 'update:settings',
       'delete:content',
     ],
     content_manager: [
-      'view:jobs', 'create:jobs', 'update:jobs', 'delete:jobs',
       'view:templates', 'create:templates', 'update:templates', 'delete:templates',
-      'view:scraper', 'run:scraper',
     ],
     support: [
       'view:users', 'update:users',
