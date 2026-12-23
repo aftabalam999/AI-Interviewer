@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { artwork } from './artwork.js';
+import fs from 'node:fs';
+import { contours, halftone, ribbon, spheres } from './artwork.js';
 import { buildSite } from './buildSite.js';
 import { palette } from './colors.js';
+import { linkIcon, projectIcon, skillIcon } from './icons.js';
 import { THEMES, resolveTheme } from './themes.js';
 
 const content = (changes) => ({
   fullName: 'Asha', headline: '', email: '', phone: '', location: '', summary: '',
   links: [], experience: [], education: [], projects: [], skills: [], sections: [], ...changes,
 });
-const build = (changes, options) => buildSite({ content: content(changes), theme: 'swiss', accentColor: '#4f46e5', ...options });
+const build = (changes, options) => buildSite({ content: content(changes), theme: 'velvet', accentColor: '#4f46e5', ...options });
 
 for (const theme of THEMES.map((t) => t.id)) test(`text typed by the user can never become HTML (${theme})`, () => {
   const evil = '"><img src=x onerror=alert(1)><script>alert(1)</script>';
@@ -22,7 +24,8 @@ for (const theme of THEMES.map((t) => t.id)) test(`text typed by the user can ne
     skills: [{ category: evil, items: evil }],
     sections: [{ title: evil, content: evil }],
   }, { theme, photo: `https://x.com/${evil}` });
-  assert.doesNotMatch(html, /<script|<img src=x/i);
+  assert.deepEqual(html.match(/<script[^>]*>/gi), ['<script src="script.js">']); // only our own
+  assert.doesNotMatch(html, /<img src=x/i);
   assert.equal((html.match(/<img/g) || []).length, 1); // only the profile photo
   const withoutAttributeValues = html.replace(/"[^"]*"/g, '""');
   assert.doesNotMatch(withoutAttributeValues, /<[^>]*\sonerror/);
@@ -56,24 +59,52 @@ test('every layout works with a nearly empty resume and with a full one', () => 
     assert.doesNotMatch(empty.html, /undefined|null|NaN|\[object/, id);
     assert.doesNotMatch(empty.css, /undefined|null|NaN|\[object/, id);
     const { html } = buildSite({ content: full, theme: id, accentColor: '#1f4fd8' });
-    for (const word of ['ROLE', 'COMPANY', '2020', 'TASK', 'DEGREE', 'SCHOOL', 'PROJECT', 'TECH', 'ABOUT', 'SKILL', 'EXTRA', 'NOTE', 'x.com/p', 'mailto:a@x.com', 'tel:1']) {
+    for (const word of ['<script src="script.js"', 'ROLE', 'COMPANY', '2020', 'TASK', 'DEGREE', 'SCHOOL', 'PROJECT', 'TECH', 'ABOUT', 'SKILL', 'EXTRA', 'NOTE', 'x.com/p', 'mailto:a@x.com', 'tel:1']) {
       assert.ok(html.includes(word), `${id} shows ${word}`);
     }
   }
 });
 
 test('names get their own artwork, always the same one', () => {
-  const art = (name) => artwork(name, ['#111111', '#eeeeee', '#ff0000'], 4, 4, 'art');
-  assert.equal(art('Asha Verma'), art('Asha Verma'));
-  assert.notEqual(art('Asha Verma'), art('Ravi Kumar'));
+  for (const draw of [
+    (name) => ribbon(name, '#111111', '#ff0000'), (name) => contours(name, '#111111', '#ff0000'),
+    (name) => spheres(name, ['#111111', '#ff0000']), (name) => halftone(name, '#111111'),
+  ]) {
+    assert.equal(draw('Asha Verma'), draw('Asha Verma'));
+    assert.notEqual(draw('Asha Verma'), draw('Ravi Kumar'));
+    assert.doesNotMatch(draw(''), /NaN|undefined/);
+  }
+});
+
+test('skills, projects and links get a fitting icon', () => {
+  assert.equal(skillIcon('Node.js'), skillIcon('NodeJS'));
+  assert.notEqual(skillIcon('React'), skillIcon('Python'));
+  assert.equal(skillIcon('GST filing'), skillIcon('Budgeting'));
+  for (const odd of ['constructor', '__proto__', '???']) assert.match(skillIcon(odd), /^<svg/);
+  assert.match(projectIcon({ name: '', description: '', tech: '' }), /^<svg/);
+  assert.notEqual(linkIcon('https://github.com/a'), linkIcon('https://example.com'));
+  assert.equal(linkIcon('https://notlinkedin.com'), linkIcon('https://example.com'));
+});
+
+test('a name is read as a whole, and joined scripts are not split into letters', () => {
+  assert.match(build({ fullName: 'Asha Verma' }).html, /<h1[^>]*aria-label="Asha Verma"/);
+  assert.match(build({ fullName: 'आशा वर्मा' }).html, />आशा<\/i>/);
+});
+
+test('the script of the website stands on its own', () => {
+  const code = fs.readFileSync(new URL('./motion.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(code, /^import /m);
+  assert.equal(code.match(/^export /gm).length, 1);
+  assert.match(code, /^export function startMotion/m);
 });
 
 test('themes saved by older versions still open', () => {
-  assert.equal(resolveTheme('developer'), 'manual');
-  assert.equal(resolveTheme('something else'), 'swiss');
+  assert.equal(resolveTheme('developer'), 'nova');
+  assert.equal(resolveTheme('manual'), 'nova');
+  assert.equal(resolveTheme('something else'), 'velvet');
 });
 
 test('text on the accent colour stays readable', () => {
   assert.equal(palette('#4f46e5').onAccent, '#ffffff');
-  assert.equal(palette('#facc15').onAccent, '#141414');
+  assert.equal(palette('#facc15').onAccent, '#101010');
 });

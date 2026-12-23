@@ -5,21 +5,27 @@
 import { useState } from 'react';
 import { Copy, Download, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import motion from './motion.js?raw';
 
 const README = `This is your portfolio website.
 
 Open index.html in a browser to see it.
 To change texts, edit index.html. To change colours and sizes, edit style.css.
+script.js makes the page move.
 
-To put it online for free, upload both files to one of these:
+To put it online for free, upload all files to one of these:
 - Netlify Drop: https://app.netlify.com/drop
 - GitHub Pages: https://pages.github.com
+`;
+
+const SCRIPT = `${motion.replace('export function', 'function')}
+startMotion(document.querySelector('.site'));
 `;
 
 export default function SiteCode({ site, fileName }) {
   const [file, setFile] = useState('index.html');
   const [zipping, setZipping] = useState(false);
-  const files = { 'index.html': site.html, 'style.css': site.css };
+  const files = { 'index.html': site.html, 'style.css': site.css, 'script.js': SCRIPT };
 
   const copy = () => navigator.clipboard.writeText(files[file])
     .then(() => toast.success(`${file} copied`), () => toast.error('Could not copy the code'));
@@ -28,9 +34,9 @@ export default function SiteCode({ site, fileName }) {
     setZipping(true);
     try {
       const { strToU8, zipSync } = await import('fflate');
-      const zip = zipSync({
-        'index.html': strToU8(site.html), 'style.css': strToU8(site.css), 'README.txt': strToU8(README),
-      });
+      const zip = zipSync(Object.fromEntries(
+        Object.entries({ ...files, 'README.txt': README }).map(([name, text]) => [name, strToU8(text)])
+      ));
       const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
       const link = document.createElement('a');
       link.href = url;

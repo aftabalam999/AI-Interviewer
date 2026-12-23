@@ -37,13 +37,14 @@ import SessionResultPage    from '@/pages/interview/SessionResultPage';
 import SessionHistoryPage   from '@/pages/session/SessionHistoryPage';
 import ResumesPage          from '@/pages/resume/ResumesPage';
 import ProfilePage          from '@/pages/profile/ProfilePage';
-import PortfolioPage        from '@/pages/portfolio/PortfolioPage';
-import PortfolioEditorPage  from '@/pages/portfolio/PortfolioEditorPage';
-import PublicPortfolioPage  from '@/pages/portfolio/PublicPortfolioPage';
 import ResumeBuilderPage    from '@/pages/resume-builder/ResumeBuilderPage';
 import ResumeEditorPage     from '@/pages/resume-builder/ResumeEditorPage';
 
 // ─── Admin Pages ──────────────────────────────────────────────────
+// The website builder brings many icons and designs with it
+const PortfolioPage        = lazy(() => import('@/pages/portfolio/PortfolioPage'));
+const PortfolioEditorPage  = lazy(() => import('@/pages/portfolio/PortfolioEditorPage'));
+const PublicPortfolioPage  = lazy(() => import('@/pages/portfolio/PublicPortfolioPage'));
 const AdminLoginPage       = lazy(() => import('@/pages/admin/AdminLoginPage'));
 const AdminDashboardPage   = lazy(() => import('@/pages/admin/AdminDashboardPage'));
 const AdminUsersPage       = lazy(() => import('@/pages/admin/AdminUsersPage'));
@@ -113,7 +114,7 @@ export default function App() {
     <Routes>
       {/* ── Public ──────────────────────────────── */}
       <Route path="/" element={<LandingPage />} />
-      <Route path="/p/:slug" element={<PublicPortfolioPage />} />
+      <Route path="/p/:slug" element={<Suspense fallback={<SuspenseLoader />}><PublicPortfolioPage /></Suspense>} />
 
       {/* ── Guest-only (auth) ────────────────────── */}
       <Route element={<AuthLayout />}>
@@ -181,8 +182,8 @@ export default function App() {
         <Route path="/resumes"                      element={<ResumesPage />} />
         <Route path="/resume-builder"               element={<ResumeBuilderPage />} />
         <Route path="/resume-builder/:id"           element={<ResumeEditorPage />} />
-        <Route path="/portfolio"                    element={<PortfolioPage />} />
-        <Route path="/portfolio/:id"                element={<PortfolioEditorPage />} />
+        <Route path="/portfolio"                    element={<Suspense fallback={<SuspenseLoader />}><PortfolioPage /></Suspense>} />
+        <Route path="/portfolio/:id"                element={<Suspense fallback={<SuspenseLoader />}><PortfolioEditorPage /></Suspense>} />
         <Route path="/profile"                      element={<ProfilePage />} />
       </Route>
 

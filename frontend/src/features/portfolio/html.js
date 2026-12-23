@@ -5,6 +5,7 @@
  * inserted into our own pages as HTML.
  */
 
+import { linkIcon } from './icons.js';
 import { hasText, splitList, toLines, toUrl } from '../../utils/resumeText.js';
 
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -41,7 +42,7 @@ export const prepare = (content, photo) => {
     hasText(content.email) && { href: `mailto:${escape(content.email)}`, text: escape(content.email) },
     hasText(content.phone) && { href: `tel:${content.phone.replace(/[^\d+]/g, '')}`, text: escape(content.phone) },
     ...links,
-  ].filter(Boolean);
+  ].filter(Boolean).map((x) => ({ ...x, icon: linkIcon(x.href) }));
 
   return {
     name: content.fullName?.trim() || 'Your Name',
@@ -63,7 +64,7 @@ export const prepare = (content, photo) => {
  * A rough width of a text, in average letters. Large headings use it to pick a
  * size that fills the line whether the name is "Li Wu" or "Maximilian Weber".
  */
-export const textWidth = (text) => [...text].reduce((sum, char) => {
+const textWidth = (text) => [...text].reduce((sum, char) => {
   if (/[iljtfI.,'\s-]/.test(char)) return sum + 0.55;
   if (char === 'r') return sum + 0.7;
   if (/[mwMW]/.test(char)) return sum + 1.4;
@@ -71,10 +72,44 @@ export const textWidth = (text) => [...text].reduce((sum, char) => {
 }, 0);
 
 /** The width of the longest word, which cannot wrap. */
-export const wordWidth = (name) => Math.max(...name.split(/\s+/).map(textWidth));
+export const wordWidth = (name) => Math.max(5, ...name.split(/\s+/).map(textWidth));
 
-/** The width that has to fit on one line; long names may wrap between words. */
-export const lineWidth = (name, max) => {
+/**
+ * A font size in vw that lets the name fill the page. Short names stay on one
+ * line; long ones wrap, and then the longest word sets the size.
+ */
+export const fitName = (name, room, oneLine = 14) => {
   const width = textWidth(name);
-  return width <= max ? width : Math.max(max * 0.7, wordWidth(name));
+  return (room / (width <= oneLine ? Math.max(7, width) : Math.max(oneLine * 0.6, wordWidth(name)))).toFixed(1);
 };
+
+/**
+ * The name, ready to appear letter by letter. Screen readers get it whole, and
+ * scripts whose letters join, such as Hindi or Arabic, move word by word.
+ */
+export const nameTitle = (name) => {
+  let i = 0;
+  const latin = /^[\u0020-\u024f\u2019]*$/.test(name);
+  const words = name.split(/\s+/).map((word) => {
+    // Letters that move on their own lose the font's spacing for pairs such as "Ve"
+    const parts = (latin ? [...word] : [word]).map((x, at) =>
+      `<i${/^[FPTVWY][a-z.]$/.test(word.slice(at - 1, at + 1)) && at ? ' class="close"' : ''} style="--i:${i++}">${escape(x)}</i>`);
+    return `<span>${parts.join('')}</span>`;
+  });
+  return `<h1 data-reveal="letters" aria-label="${escape(name)}"><span aria-hidden="true">${words.join(' ')}</span></h1>`;
+};
+
+/** A text whose words light up one after another while it is read. */
+export const readingText = (text, className) => {
+  const words = text.split(/\s+/).filter(Boolean);
+  return `<p class="${className} reading" data-scroll="read" style="--n:${words.length}">${words.map((w, i) => `<span style="--i:${i}">${w}</span>`).join(' ')}</p>`;
+};
+
+/**
+ * Whether the projects are short enough to be held on the screen while they
+ * move. Longer ones would be cut off, so they scroll by normally.
+ */
+export const fitsScreen = (projects) => projects.every(({ description: text = '' }) => text.length <= 320 && toLines(text).length <= 5);
+
+/** The delay of an item in a group that appears one by one. */
+export const reveal = (i = 0) => `data-reveal style="--i:${i}"`;

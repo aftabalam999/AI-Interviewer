@@ -5,20 +5,21 @@
  */
 
 export const THEMES = [
-  { id: 'swiss',   name: 'Swiss',   desc: 'A huge name and strict typography. Architects, engineers, consultants.' },
-  { id: 'split',   name: 'Letter',  desc: 'A coloured panel beside a page that reads like a letter. Teachers, managers, health and social work.' },
-  { id: 'poster',  name: 'Poster',  desc: 'Giant letters in blocks of colour. Marketing, events, sales.' },
-  { id: 'gazette', name: 'Gazette', desc: 'The front page of a newspaper about you. Writers, researchers, law.' },
-  { id: 'studio',  name: 'Studio',  desc: 'A dark gallery with an artwork for every project. Designers, artists, film.' },
-  { id: 'manual',  name: 'Manual',  desc: 'A Unix manual page, for people who live in the terminal. Developers and data.' },
+  { id: 'velvet', name: 'Velvet', desc: 'Dark and luxurious: flowing silk, elegant letters and a gallery that glides sideways.' },
+  { id: 'prism',  name: 'Prism',  desc: 'Bright and polished: liquid colour, tiles that tilt and projects that stack like cards.' },
+  { id: 'nova',   name: 'Nova',   desc: 'Futuristic: a living landscape of light, glowing cards and running logos.' },
+  { id: 'pulse',  name: 'Pulse',  desc: 'Bold and energetic: giant moving type and strong colour.' },
 ];
 
-export const SITE_COLORS = ['#d8391f', '#1f4fd8', '#0b6e4f', '#e2a300', '#c42d63', '#0f7a87', '#ef7a1a', '#5b3a8c'];
+export const SITE_COLORS = ['#c8a15a', '#2f5bff', '#12a07a', '#e5484d', '#7c5cff', '#f0743e', '#12a5bd', '#e0528d'];
 
-// Portfolios saved before the themes became separate layouts
-const OLD_THEMES = { minimal: 'swiss', developer: 'manual', creative: 'poster' };
+// Portfolios saved with a theme that no longer exists
+const OLD_THEMES = {
+  minimal: 'prism', developer: 'nova', creative: 'pulse',
+  swiss: 'prism', split: 'velvet', poster: 'pulse', gazette: 'velvet', studio: 'velvet', manual: 'nova',
+};
 
 export const resolveTheme = (id) => {
   const current = OLD_THEMES[id] ?? id;
-  return THEMES.some((t) => t.id === current) ? current : 'swiss';
+  return THEMES.some((t) => t.id === current) ? current : 'velvet';
 };

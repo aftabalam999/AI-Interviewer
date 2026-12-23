@@ -9,22 +9,20 @@
 
 const crypto = require('crypto');
 
-const THEMES = ['swiss', 'split', 'poster', 'gazette', 'studio', 'manual'];
-const COLORS = ['#d8391f', '#1f4fd8', '#0b6e4f', '#e2a300', '#c42d63', '#0f7a87', '#ef7a1a', '#5b3a8c'];
+const THEMES = ['velvet', 'prism', 'nova', 'pulse'];
+const COLORS = ['#c8a15a', '#2f5bff', '#12a07a', '#e5484d', '#7c5cff', '#f0743e', '#12a5bd', '#e0528d'];
 
 // The first match wins
 const BY_PROFESSION = [
-  [/design|artist|photograph|film|video|animat|illustrat|creative|fashion/i, ['studio', 'poster', 'swiss']],
-  [/market|sales|event|brand|social media|advertis|growth/i, ['poster', 'swiss']],
-  [/writ|journal|editor|content|research|law|legal|advocate|histor|scien/i, ['gazette', 'split']],
-  [/teach|nurs|doctor|coach|counsel|human resource|\bhr\b|social work|account|manager|admin/i, ['split', 'gazette', 'swiss']],
-  [/develop|engineer|program|software|data|devops|security|full.?stack|back.?end|front.?end/i, ['manual', 'swiss', 'studio']],
+  [/design|artist|photograph|film|video|animat|illustrat|creative|fashion/i, ['velvet', 'pulse', 'prism']],
+  [/market|sales|event|brand|social media|advertis|growth|sport|fitness/i, ['pulse', 'prism']],
+  [/develop|engineer|program|software|data|devops|security|full.?stack|back.?end|front.?end/i, ['nova', 'prism', 'velvet']],
 ];
 
 const pickLook = (content) => {
   const hash = crypto.createHash('sha256').update(`${content.fullName}|${content.email}`).digest();
   const jobs = [content.headline, ...content.experience.map((e) => e.role)].join(' ');
-  const themes = BY_PROFESSION.find(([pattern]) => pattern.test(jobs))?.[1] ?? THEMES.filter((t) => t !== 'manual');
+  const themes = BY_PROFESSION.find(([pattern]) => pattern.test(jobs))?.[1] ?? ['velvet', 'prism'];
   return {
     theme: themes[hash[0] % themes.length],
     accentColor: COLORS[hash[1] % COLORS.length],
