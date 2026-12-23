@@ -25,12 +25,16 @@ test('a new portfolio is private and hides the phone number', () => {
   expect(portfolio.showPhone).toBe(false);
 });
 
-test('the first look fits the profession and differs between people', () => {
-  const look = (fullName, headline) => pickLook(cleanContent({ fullName, headline }));
+test('a new website uses the chosen template, or one that fits the profession', () => {
+  const content = (fullName, headline) => cleanContent({ fullName, headline });
+  const look = (fullName, headline, chosen) => pickLook(content(fullName, headline), chosen);
+
+  expect(look('Asha', 'Software Engineer', 'retro')).toEqual({ theme: 'retro', accentColor: THEMES.retro });
+  for (const wrong of [undefined, null, 'constructor', '<b>', { $gt: '' }]) {
+    expect(['velvet', 'prism', 'atelier', 'aura', 'journey']).toContain(look('Asha', '', wrong).theme);
+  }
   expect(look('Asha', 'Graphic Designer')).toEqual(look('Asha', 'Graphic Designer'));
-  expect(['velvet', 'pulse', 'prism']).toContain(look('Asha', 'Graphic Designer').theme);
-  expect(['velvet', 'prism']).toContain(look('Asha', '').theme);
-  const looks = new Set(Array.from({ length: 60 }, (_, i) => JSON.stringify(look(`Person ${i}`, 'Software Engineer'))));
-  expect(looks.size).toBeGreaterThan(12);
-  expect(THEMES).toContain(look('Asha', 'Software Engineer').theme);
+  expect(['atelier', 'velvet', 'pop', 'pulse']).toContain(look('Asha', 'Graphic Designer').theme);
+  const looks = new Set(Array.from({ length: 60 }, (_, i) => look(`Person ${i}`, 'Software Engineer').theme));
+  expect(looks.size).toBe(5);
 });

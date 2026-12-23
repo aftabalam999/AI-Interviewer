@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-const { THEMES, COLORS } = require('../services/portfolioLook.service');
+const { THEMES } = require('../services/portfolioLook.service');
 
 // A personal website made from a resume, public at /p/<slug> once published.
 const portfolioSchema = new mongoose.Schema(
@@ -19,13 +19,13 @@ const portfolioSchema = new mongoose.Schema(
     },
     theme: {
       type: String,
-      enum: THEMES,
-      default: THEMES[0],
+      enum: Object.keys(THEMES),
+      default: 'velvet',
     },
     accentColor: {
       type: String,
       match: /^#[0-9a-f]{6}$/i,
-      default: COLORS[0],
+      default: THEMES.velvet,
     },
     // Always the output of cleanContent() in resumeContent.service.js
     content: {

@@ -8,6 +8,7 @@ import useAutosave from '@/hooks/useAutosave';
 import ContentForm from '@/features/resume-builder/ContentForm';
 import SiteCode from '@/features/portfolio/SiteCode';
 import SitePreview from '@/features/portfolio/SitePreview';
+import TemplatePicker from '@/features/portfolio/TemplatePicker';
 import { buildSite } from '@/features/portfolio/buildSite';
 import { SITE_COLORS, THEMES, resolveTheme } from '@/features/portfolio/themes';
 
@@ -17,6 +18,7 @@ export default function PortfolioEditorPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [tab, setTab] = useState('edit'); // 'edit' | 'preview' | 'code'; large screens always show the form
+  const [allTemplates, setAllTemplates] = useState(false);
   const [photo, setPhoto] = useState(null);
   // The address and publishing are saved by their own buttons, never automatically
   const [site, setSite] = useState(null); // { slug, published }
@@ -55,6 +57,16 @@ export default function PortfolioEditorPage() {
     } finally {
       setUpdating(false);
     }
+  };
+
+  const pickTemplate = (template) => {
+    change((current) => {
+      // A template brings its own colour, unless the owner chose another one
+      const ownColor = THEMES.find((t) => t.id === current.theme).color !== current.accentColor;
+      return { theme: template.id, accentColor: ownColor ? current.accentColor : template.color };
+    });
+    setAllTemplates(false);
+    setTab((open) => (open === 'edit' ? 'preview' : open)); // small screens show one of the two
   };
 
   // Contains only what visitors may see
@@ -119,18 +131,7 @@ export default function PortfolioEditorPage() {
         {site.published && slugInput !== site.slug && <p className="text-xs text-amber-400">Links you already shared will stop working after this change.</p>}
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-surface-border pt-4">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Theme">
-            {THEMES.map((t) => (
-              <button
-                key={t.id} onClick={() => change({ theme: t.id })} aria-pressed={record.theme === t.id} title={t.desc}
-                className={`px-3 py-1.5 rounded-lg text-sm border transition-colors ${record.theme === t.id
-                  ? 'border-brand-500 bg-brand-600/20 text-white' : 'border-surface-border text-slate-400 hover:text-white'}`}
-              >
-                {t.name}
-              </button>
-            ))}
-          </div>
-          <div className="flex gap-2" role="group" aria-label="Colour">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Colour">
             {SITE_COLORS.map((color) => (
               <button
                 key={color} onClick={() => change({ accentColor: color })} aria-label={`Colour ${color}`} aria-pressed={record.accentColor === color}
@@ -147,6 +148,19 @@ export default function PortfolioEditorPage() {
             ))}
           </div>
         </div>
+      </div>
+
+      <div className="card p-5 space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="font-semibold text-white">Templates</h3>
+            <p className="text-sm text-slate-400">Click one to see your website in it. Your text stays the same.</p>
+          </div>
+          <button onClick={() => setAllTemplates((all) => !all)} aria-expanded={allTemplates} className="btn-ghost text-sm flex-shrink-0">
+            {allTemplates ? 'Show less' : `See all ${THEMES.length}`}
+          </button>
+        </div>
+        <TemplatePicker value={record.theme} onPick={pickTemplate} strip={!allTemplates} />
       </div>
 
       <div className="flex gap-2">

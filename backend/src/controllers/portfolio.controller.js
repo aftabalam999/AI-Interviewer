@@ -56,9 +56,10 @@ exports.getById = async (req, res, next) => {
 };
 
 // ─── POST /api/portfolios ─────────────────────────────────────────
-// Made from an uploaded resume (resumeId) or one from the builder (builtResumeId)
+// Made from an uploaded resume (resumeId) or one from the builder (builtResumeId),
+// in the chosen template (theme) or one that suits the profession
 exports.create = async (req, res, next) => {
-  const { resumeId, builtResumeId } = req.body;
+  const { resumeId, builtResumeId, theme } = req.body;
   if (!resumeId && !builtResumeId) return next(new AppError('Choose a resume first.', 400));
 
   if (await Portfolio.countDocuments({ userId: req.user._id }) >= MAX_PER_USER) {
@@ -74,7 +75,7 @@ exports.create = async (req, res, next) => {
   const portfolio = await Portfolio.create({
     userId: req.user._id,
     slug: makeSlug(content.fullName),
-    ...pickLook(content),
+    ...pickLook(content, theme),
     content,
   });
   res.status(201).json({ success: true, portfolio, truncated: imported.truncated });

@@ -79,3 +79,34 @@ export const halftone = (text, color) => {
   }
   return svg(`fill="${color}"`, dots);
 };
+
+/** Large see-through discs and half discs, like cut paper held to the light. */
+export const discs = (text, colors) => {
+  const random = randomFrom(text);
+  const shapes = Array.from({ length: 6 }, (_, i) => {
+    const radius = Math.round(90 + random() * 150);
+    const [x, y] = [Math.round(80 + random() * 640), Math.round(40 + random() * 420)];
+    const color = colors[i % colors.length];
+    if (i % 3 !== 1) return `<circle cx="${x}" cy="${y}" r="${radius}" fill="${color}"/>`;
+    return `<path d="M${x - radius} ${y}a${radius} ${radius} 0 0 1 ${radius * 2} 0z" fill="${color}" transform="rotate(${Math.round(random() * 4) * 45} ${x} ${y})"/>`;
+  });
+  return svg('fill-opacity="0.62"', shapes);
+};
+
+const STAR = 'M0-50 13-16 49-15 20 8 31 43 0 22-31 43-20 8-49-15-13-16z';
+const TOYS = [
+  `<path d="${STAR}"/>`, '<circle r="42"/>', '<rect x="-38" y="-38" width="76" height="76"/>', '<path d="M0-46 46 38H-46z"/>',
+  '<path d="M-60 0q15-34 30 0t30 0 30 0 30 0" fill="none"/>', '<path d="M-14-44h28v30h30v28H14v30h-28V14h-30v-28h30z"/>',
+];
+
+/** Playful shapes with thick outlines. */
+export const confetti = (text, colors) => {
+  const random = randomFrom(text);
+  const shapes = Array.from({ length: 15 }, (_, i) => {
+    const [column, row] = [i % 5, Math.floor(i / 5)];
+    const at = [80 + column * 160 + (random() - 0.5) * 70, 85 + row * 165 + (random() - 0.5) * 60].map(Math.round);
+    const [turn, size] = [Math.round(random() * 360), (0.75 + random() * 0.75).toFixed(2)];
+    return `<g transform="translate(${at.join(' ')}) rotate(${turn}) scale(${size})" fill="${colors[Math.floor(random() * colors.length)]}">${TOYS[Math.floor(random() * TOYS.length)]}</g>`;
+  });
+  return svg('stroke="#111111" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"', shapes);
+};

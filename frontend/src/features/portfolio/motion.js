@@ -7,6 +7,7 @@
  *   data-scroll="read"   gets --p from 0 to 1 while it crosses the screen
  *   data-scroll="pin"    gets --p from 0 to 1 while its sticky content is held
  *   data-tilt            gets --x and --y, the pointer's place on it (-1 to 1)
+ *   data-pointer         gets --x and --y, softly following the pointer
  *   canvas[data-scene]   shows a moving background: silk, liquid or field
  *
  * Without this script, or when the visitor prefers reduced motion, the page is
@@ -144,7 +145,8 @@ export function startMotion(site, { replay = true } = {}) {
   const clamp = (value) => Math.min(1, Math.max(0, value));
   const calm = win.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const pointer = { x: 0, y: 0, toX: 0, toY: 0 };
+  const pointer = { x: 0, y: 0, toX: 0, toY: 0, used: false };
+  const followers = calm ? [] : find('[data-pointer]');
   let hidden = calm ? [] : find('[data-reveal]');
   const tracks = calm ? [] : find('[data-scroll]').map((el) => ({ el, kind: el.dataset.scroll, value: null }));
 
@@ -194,6 +196,7 @@ export function startMotion(site, { replay = true } = {}) {
   };
 
   const onPointer = (event) => {
+    pointer.used = true;
     pointer.toX = (event.clientX / win.innerWidth) * 2 - 1;
     pointer.toY = (event.clientY / win.innerHeight) * 2 - 1;
     const card = event.target.closest?.('[data-tilt]');
@@ -237,8 +240,17 @@ export function startMotion(site, { replay = true } = {}) {
 
   let request;
   const tick = (now) => {
+    // Wanders by itself until there is a pointer, for example on phones
+    if (!pointer.used && followers.length) {
+      pointer.toX = Math.sin(now / 2300) * 0.6;
+      pointer.toY = Math.sin(now / 3100) * 0.3;
+    }
     pointer.x += (pointer.toX - pointer.x) * 0.05;
     pointer.y += (pointer.toY - pointer.y) * 0.05;
+    followers.forEach((el) => {
+      el.style.setProperty('--x', pointer.x.toFixed(3));
+      el.style.setProperty('--y', pointer.y.toFixed(3));
+    });
     update(false);
     drawScenes(now);
     request = requestAnimationFrame(tick);
