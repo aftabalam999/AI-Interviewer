@@ -2,6 +2,7 @@ const User        = require('../models/User.model');
 const Interview   = require('../models/Interview.model');
 const Session     = require('../models/Session.model');
 const Resume      = require('../models/Resume.model');
+const BuiltResume = require('../models/BuiltResume.model');
 const AuditLog    = require('../models/AuditLog.model');
 const AppError    = require('../utils/AppError');
 const { hasPermission } = require('../middleware/rbac');
@@ -20,6 +21,7 @@ const deleteUsersWithData = async (userIds) => {
     Interview.deleteMany(owned),
     Session.deleteMany(owned),
     Resume.deleteMany(owned),
+    BuiltResume.deleteMany(owned),
   ]);
   await User.deleteMany({ _id: { $in: userIds } });
 };

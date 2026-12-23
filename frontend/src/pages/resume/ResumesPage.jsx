@@ -1,4 +1,5 @@
 import { useCallback, useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useDropzone } from 'react-dropzone';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -312,9 +313,12 @@ export default function ResumesPage() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6 animate-fade-in">
-      <div>
-        <h2 className="text-2xl font-display font-bold text-white">My Resumes</h2>
-        <p className="text-slate-400 mt-1">Upload your resume so AI can personalise your interview questions.</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-display font-bold text-white">My Resumes</h2>
+          <p className="text-slate-400 mt-1">Upload your resume so AI can personalise your interview questions.</p>
+        </div>
+        <Link to="/resume-builder" className="btn-secondary flex-shrink-0">Build or Edit a Resume</Link>
       </div>
 
       {/* Dropzone */}

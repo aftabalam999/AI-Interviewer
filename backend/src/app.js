@@ -23,6 +23,7 @@ const errorHandler   = require('./middleware/errorHandler');
 const authRoutes      = require('./routes/auth.routes');
 const userRoutes      = require('./routes/user.routes');
 const resumeRoutes    = require('./routes/resume.routes');
+const builtResumeRoutes = require('./routes/builtResume.routes');
 const interviewRoutes = require('./routes/interview.routes');
 const sessionRoutes   = require('./routes/session.routes');
 const adminRoutes     = require('./routes/admin.routes');
@@ -128,6 +129,7 @@ app.get('/api/health/ready', (_req, res) => {
 app.use('/api/auth',       authRoutes);
 app.use('/api/users',      userRoutes);
 app.use('/api/resumes',    resumeRoutes);
+app.use('/api/resume-builder', builtResumeRoutes);
 app.use('/api/interviews', interviewRoutes);
 app.use('/api/sessions',   sessionRoutes);
 app.use('/api/admin',      adminRoutes);

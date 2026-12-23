@@ -37,6 +37,8 @@ import SessionResultPage    from '@/pages/interview/SessionResultPage';
 import SessionHistoryPage   from '@/pages/session/SessionHistoryPage';
 import ResumesPage          from '@/pages/resume/ResumesPage';
 import ProfilePage          from '@/pages/profile/ProfilePage';
+import ResumeBuilderPage    from '@/pages/resume-builder/ResumeBuilderPage';
+import ResumeEditorPage     from '@/pages/resume-builder/ResumeEditorPage';
 
 // ─── Admin Pages ──────────────────────────────────────────────────
 const AdminLoginPage       = lazy(() => import('@/pages/admin/AdminLoginPage'));
@@ -173,6 +175,8 @@ export default function App() {
         <Route path="/sessions/:id/results"         element={<SessionResultPage />} />
         <Route path="/sessions"                     element={<SessionHistoryPage />} />
         <Route path="/resumes"                      element={<ResumesPage />} />
+        <Route path="/resume-builder"               element={<ResumeBuilderPage />} />
+        <Route path="/resume-builder/:id"           element={<ResumeEditorPage />} />
         <Route path="/profile"                      element={<ProfilePage />} />
       </Route>
 

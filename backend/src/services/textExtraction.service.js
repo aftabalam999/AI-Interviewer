@@ -19,4 +19,4 @@ const extractResumeText = async (buffer, mimeType) => {
   return (text || '').trim().slice(0, MAX_RESUME_CHARS) || null;
 };
 
-module.exports = { extractResumeText };
+module.exports = { extractResumeText, MAX_RESUME_CHARS };
