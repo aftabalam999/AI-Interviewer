@@ -2,7 +2,6 @@ const User        = require('../models/User.model');
 const Interview   = require('../models/Interview.model');
 const Session     = require('../models/Session.model');
 const Resume      = require('../models/Resume.model');
-const Transaction = require('../models/Transaction.model');
 const AuditLog    = require('../models/AuditLog.model');
 const AppError    = require('../utils/AppError');
 const { hasPermission } = require('../middleware/rbac');
@@ -10,7 +9,7 @@ const { deleteResumeFiles } = require('../services/resumeStorage.service');
 const { audit } = require('../utils/audit');
 const { toStr, containsFilter, getPagination } = require('../utils/query');
 
-const USER_SORT_FIELDS = ['createdAt', 'name', 'email', 'role', 'credits', 'totalSessions', 'lastLogin', 'isActive', 'isPremium'];
+const USER_SORT_FIELDS = ['createdAt', 'name', 'email', 'role', 'totalSessions', 'lastLogin', 'isActive'];
 
 // Deletes accounts together with everything they own, uploaded files included.
 const deleteUsersWithData = async (userIds) => {
@@ -26,7 +25,7 @@ const deleteUsersWithData = async (userIds) => {
 };
 
 // Super admins may manage everyone but themselves; admins may manage support
-// and content managers; everybody else may only manage candidates.
+// staff and candidates; support may only manage candidates.
 const canManage = (actor, target) => {
   if (actor._id.equals(target._id)) return false;
   if (actor.role === 'super_admin') return true;
@@ -41,33 +40,17 @@ exports.getStats = async (req, res) => {
 
   const [
     totalUsers,
-    premiumUsers,
     totalInterviews,
-    totalSessions,
     totalResumes,
-    activeUsers,
     completedSessions,
     interviewsToday,
   ] = await Promise.all([
     User.countDocuments({ role: 'candidate' }),
-    User.countDocuments({ role: 'candidate', isPremium: true }),
     Interview.countDocuments(),
-    Session.countDocuments(),
     Resume.countDocuments(),
-    User.countDocuments({ isActive: true, role: 'candidate' }),
     Session.countDocuments({ status: 'completed' }),
     Interview.countDocuments({ createdAt: { $gte: today } }),
   ]);
-  const freeUsers = Math.max(0, totalUsers - premiumUsers);
-  const applicationsCount = totalResumes + totalSessions;
-
-  // Real aggregate platform revenue
-  const revAgg = await Transaction.aggregate([
-    { $match: { status: 'success' } },
-    { $group: { _id: null, total: { $sum: '$amount' } } }
-  ]);
-  const totalRevenue = revAgg[0]?.total || 0;
-
   // Recent registrations (last 7 days)
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const newUsers = await User.countDocuments({ createdAt: { $gte: sevenDaysAgo }, role: 'candidate' });
@@ -123,29 +106,20 @@ exports.getStats = async (req, res) => {
   activities.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
   activities = activities.slice(0, 8);
 
-  // Generate charts datasets (User Growth, Revenue, Interviews, Daily Activity)
+  // Generate charts datasets (User Growth, Interviews, Daily Activity)
   const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   
   // Always work from the 1st: on the 31st, setMonth() skips the shorter months.
   const now = new Date();
   const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
-  const [usersTrend, revTrend, intTrend] = await Promise.all([
+  const [usersTrend, intTrend] = await Promise.all([
     User.aggregate([
       { $match: { createdAt: { $gte: sixMonthsAgo }, role: 'candidate' } },
       {
         $group: {
           _id: { $dateToString: { format: '%Y-%m', date: '$createdAt' } },
           count: { $sum: 1 }
-        }
-      }
-    ]),
-    Transaction.aggregate([
-      { $match: { createdAt: { $gte: sixMonthsAgo }, status: 'success' } },
-      {
-        $group: {
-          _id: { $dateToString: { format: '%Y-%m', date: '$createdAt' } },
-          total: { $sum: '$amount' }
         }
       }
     ]),
@@ -163,9 +137,6 @@ exports.getStats = async (req, res) => {
   const userGrowthMap = {};
   usersTrend.forEach(u => { userGrowthMap[u._id] = u.count; });
   
-  const revMap = {};
-  revTrend.forEach(r => { revMap[r._id] = r.total; });
-
   const intMap = {};
   intTrend.forEach(i => { intMap[i._id] = i.count; });
 
@@ -183,14 +154,12 @@ exports.getStats = async (req, res) => {
     monthData.push({
       monthName,
       users: cumulativeUsers,
-      revenue: revMap[key] || 0,
       interviews: intMap[key] || 0
     });
   }
 
   const charts = {
     userGrowth: monthData.map(m => ({ month: m.monthName, users: m.users })),
-    revenue: monthData.map(m => ({ month: m.monthName, amount: m.revenue })),
     interviews: monthData.map(m => ({ month: m.monthName, count: m.interviews })),
     dailyActivity: [],
   };
@@ -255,20 +224,15 @@ exports.getStats = async (req, res) => {
 
   // Everyone in the panel sees the dashboard, but only the parts their role covers.
   const can = (permission) => hasPermission(req.admin.role, permission);
-  if (!can('view:payments')) charts.revenue = [];
 
   res.status(200).json({
     success: true,
     data: {
       totalUsers,
-      premiumUsers,
-      freeUsers,
       interviewsToday,
       totalInterviews,
       completedSessions,
-      applicationsCount,
-      totalRevenue: can('view:payments') ? totalRevenue : null,
-      activeUsers,
+      totalResumes,
       newUsersThisWeek: newUsers,
       platformAvgScore: scoreAgg[0]?.avgScore?.toFixed(1) ?? 0,
       activities: can('view:users') ? activities : [],
@@ -307,8 +271,6 @@ exports.getAllUsers = async (req, res) => {
       filter.isBanned = false;
     } else if (status === 'banned') {
       filter.isBanned = true;
-    } else if (status === 'premium') {
-      filter.isPremium = true;
     }
   }
 
@@ -352,7 +314,7 @@ exports.getUserById = async (req, res, next) => {
 
 // ─── PATCH /api/admin/users/:id ────────────────────────────────────
 exports.updateUser = async (req, res, next) => {
-  const { name, role, isActive, isBanned, isPremium, credits, creditsChange } = req.body;
+  const { name, role, isActive, isBanned } = req.body;
 
   const target = await User.findById(req.params.id);
   if (!target) return next(new AppError('User not found.', 404));
@@ -374,23 +336,15 @@ exports.updateUser = async (req, res, next) => {
   if (role !== undefined) allowedFields.role = role;
   if (isActive !== undefined) allowedFields.isActive = isActive;
   if (isBanned !== undefined) allowedFields.isBanned = isBanned;
-  if (isPremium !== undefined) allowedFields.isPremium = isPremium;
-  if (credits !== undefined) allowedFields.credits = credits;
-
-  if (creditsChange !== undefined) {
-    allowedFields.$inc = { credits: Number(creditsChange) || 0 };
-    delete allowedFields.credits; // MongoDB rejects setting and incrementing one field
-  }
 
   const user = await User.findByIdAndUpdate(req.params.id, allowedFields, {
     new: true, runValidators: true,
   });
 
-  const { $inc, ...changes } = allowedFields;
   await audit(req, {
     action: 'user_updated',
     details: `${req.admin.email} updated ${target.email}.`,
-    metadata: { targetId: target._id, changes: { ...changes, ...($inc && { creditsChange: $inc.credits }) } },
+    metadata: { targetId: target._id, changes: allowedFields },
   });
 
   res.status(200).json({ success: true, user });

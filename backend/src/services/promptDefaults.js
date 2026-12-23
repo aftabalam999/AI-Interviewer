@@ -83,12 +83,6 @@ Respond with valid JSON exactly in this format:
   "improvementTips": ["<point 1>", "<point 2>"]
 }`,
   },
-  career_coach: {
-    name: 'Interactive Career Coach Advice',
-    description: 'Provides suggestions, skill benchmarks, and learning recommendations.',
-    required: [],
-    content: 'You are an empathetic, expert career coach. Analyze the user\'s resume, mock interview performance, and profile to provide helpful career guidance, tips for technical improvement, and interview preparation action plans.',
-  },
 };
 
 const missingPlaceholders = (category, content) =>

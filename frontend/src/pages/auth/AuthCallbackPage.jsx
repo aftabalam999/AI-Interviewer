@@ -5,7 +5,7 @@ import api from '@/lib/axios';
 import { useAuthStore } from '@/store/authStore';
 import { useAdminAuth } from '@/context';
 
-const STAFF_ROLES = ['super_admin', 'admin', 'support', 'content_manager'];
+const STAFF_ROLES = ['super_admin', 'admin', 'support'];
 
 export default function AuthCallbackPage() {
   const navigate = useNavigate();

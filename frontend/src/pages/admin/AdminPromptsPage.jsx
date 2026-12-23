@@ -9,8 +9,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import {
-  FileCode, History, RefreshCw, Save, Clock, ArrowLeft,
-  Sparkles, CheckCircle, Code, Eye, AlertCircle, ShieldAlert
+  FileCode, History, RefreshCw, Save, CheckCircle, Code, Eye
 } from 'lucide-react';
 import {
   getAdminPrompts, getAdminPrompt, updateAdminPrompt, restoreAdminPromptVersion

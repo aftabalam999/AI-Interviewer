@@ -2,7 +2,7 @@
  * models/AuditLog.model.js
  *
  * Mongoose Schema for system-wide auditing logs.
- * Registers security signins, AI model completions, and webhook payments.
+ * Registers admin sign-ins and admin actions.
  */
 
 const mongoose = require('mongoose');
@@ -11,7 +11,7 @@ const auditLogSchema = new mongoose.Schema(
   {
     category: {
       type: String,
-      enum: ['auth', 'admin', 'ai', 'payment', 'email'],
+      enum: ['auth', 'admin'],
       required: true,
       index: true,
     },

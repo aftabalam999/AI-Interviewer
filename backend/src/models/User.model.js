@@ -26,7 +26,7 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['candidate', 'support', 'content_manager', 'admin', 'super_admin'],
+      enum: ['candidate', 'support', 'admin', 'super_admin'],
       default: 'candidate',
     },
     avatar: {
@@ -38,14 +38,6 @@ const userSchema = new mongoose.Schema(
       default: true,
     },
     isBanned: {
-      type: Boolean,
-      default: false,
-    },
-    credits: {
-      type: Number,
-      default: 10,
-    },
-    isPremium: {
       type: Boolean,
       default: false,
     },

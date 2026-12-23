@@ -10,7 +10,7 @@ const systemPromptSchema = new mongoose.Schema(
   {
     category: {
       type: String,
-      enum: ['interview', 'resume_parser', 'ats_scorer', 'career_coach', 'feedback_report'],
+      enum: ['interview', 'resume_parser', 'ats_scorer', 'feedback_report'],
       required: true,
       unique: true,
       index: true,

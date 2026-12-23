@@ -2,7 +2,7 @@
  * pages/admin/AdminDashboardPage.jsx
  *
  * Fully-featured Admin Dashboard Home.
- * Displays platform-wide statistics, interactive growth & revenue trends,
+ * Displays platform-wide statistics, interactive growth trends,
  * active mock session distributions, user activity logs, quick system actions,
  * and standard system error reports.
  *
@@ -12,10 +12,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Users, Briefcase, MessageSquare, FileText,
-  TrendingUp, UserCheck, Star, Activity,
-  ArrowRight, RefreshCw, DollarSign, AlertCircle,
-  Shield, CheckCircle2, UserPlus, Play, Terminal, HelpCircle
+  Users, Briefcase, FileText, FileCode, Star, Activity,
+  ArrowRight, RefreshCw, AlertCircle, CheckCircle2, UserPlus, Play, Terminal
 } from 'lucide-react';
 import {
   ResponsiveContainer, AreaChart, Area, BarChart, Bar,
@@ -102,7 +100,7 @@ export default function AdminDashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight">Dashboard Overview</h1>
-          <p className="text-slate-400 text-sm mt-0.5">Key metrics, transaction records, and candidate activity</p>
+          <p className="text-slate-400 text-sm mt-0.5">Key metrics and candidate activity</p>
         </div>
         <button
           onClick={fetchStats}
@@ -114,69 +112,53 @@ export default function AdminDashboardPage() {
         </button>
       </div>
 
-      {/* ── Primary Statistics (8 metrics) ───────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      {/* ── Primary Statistics ───────────────────────────────── */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         <StatCard
           icon={Users}
           label="Total Users"
           value={stats?.totalUsers}
-          sub={`${stats?.newUsersThisWeek ?? 0} new registrations`}
+          sub={`${stats?.newUsersThisWeek ?? 0} new this week`}
           color="blue"
           to="/admin/users"
-        />
-        <StatCard
-          icon={Star}
-          label="Premium Users"
-          value={stats?.premiumUsers}
-          sub="Paid subscriptions"
-          color="amber"
-          to="/admin/users"
-        />
-        <StatCard
-          icon={UserCheck}
-          label="Free Users"
-          value={stats?.freeUsers}
-          sub="Basic tier plan"
-          color="indigo"
-          to="/admin/users"
-        />
-        <StatCard
-          icon={DollarSign}
-          label="Total Revenue"
-          value={stats ? (stats.totalRevenue === null ? '—' : `$${stats.totalRevenue.toFixed(2)}`) : undefined}
-          sub="All-time successful payments"
-          color="emerald"
-          to="/admin/payments"
-        />
-        <StatCard
-          icon={Activity}
-          label="Interviews Today"
-          value={stats?.interviewsToday}
-          sub="Mock sessions scheduled"
-          color="red"
-          to="/admin/interviews"
         />
         <StatCard
           icon={Briefcase}
           label="Total Interviews"
           value={stats?.totalInterviews}
-          sub="All-time generated"
+          sub="All-time created"
           color="purple"
+          to="/admin/interviews"
+        />
+        <StatCard
+          icon={Activity}
+          label="Interviews Today"
+          value={stats?.interviewsToday}
+          sub="Created since midnight"
+          color="red"
           to="/admin/interviews"
         />
         <StatCard
           icon={CheckCircle2}
           label="Completed Sessions"
           value={stats?.completedSessions}
-          sub="Evaluated mock tests"
+          sub="Finished and scored"
           color="teal"
           to="/admin/sessions"
         />
         <StatCard
+          icon={Star}
+          label="Average Score"
+          value={stats ? `${stats.platformAvgScore}%` : undefined}
+          sub="Across completed sessions"
+          color="amber"
+          to="/admin/sessions"
+        />
+        <StatCard
           icon={FileText}
-          label="Sessions & Resumes"
-          value={stats?.applicationsCount}
-          sub="All-time total"
+          label="Resumes"
+          value={stats?.totalResumes}
+          sub="Uploaded by candidates"
           color="orange"
           to="/admin/resumes"
         />
@@ -211,35 +193,9 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* Platform Revenue Chart */}
-        <div className="card p-5 bg-[#0f0f22]/50 border-white/[0.06]">
-          <h3 className="text-white text-sm font-semibold mb-4">Monthly Revenue Trends</h3>
-          <div className="h-64">
-            {loading ? (
-              <div className="h-full w-full bg-white/[0.02] animate-pulse rounded-xl" />
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={stats?.charts?.revenue} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="revGlow" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.2}/>
-                      <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
-                  <XAxis dataKey="month" stroke="#64748b" fontSize={11} tickLine={false} />
-                  <YAxis stroke="#64748b" fontSize={11} tickLine={false} />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Area type="monotone" dataKey="amount" name="Revenue ($)" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#revGlow)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </div>
-
         {/* Total Interviews Chart */}
         <div className="card p-5 bg-[#0f0f22]/50 border-white/[0.06]">
-          <h3 className="text-white text-sm font-semibold mb-4">Interview Setup Growth</h3>
+          <h3 className="text-white text-sm font-semibold mb-4">Sessions per Month</h3>
           <div className="h-64">
             {loading ? (
               <div className="h-full w-full bg-white/[0.02] animate-pulse rounded-xl" />
@@ -250,7 +206,7 @@ export default function AdminDashboardPage() {
                   <XAxis dataKey="month" stroke="#64748b" fontSize={11} tickLine={false} />
                   <YAxis stroke="#64748b" fontSize={11} tickLine={false} />
                   <Tooltip content={<CustomTooltip />} />
-                  <Bar dataKey="count" name="Interviews" fill="#8b5cf6" radius={[4, 4, 0, 0]} barSize={25} />
+                  <Bar dataKey="count" name="Sessions" fill="#8b5cf6" radius={[4, 4, 0, 0]} barSize={25} />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -258,8 +214,8 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Daily Activity Chart */}
-        <div className="card p-5 bg-[#0f0f22]/50 border-white/[0.06]">
-          <h3 className="text-white text-sm font-semibold mb-4">Weekly Engagement Matrix</h3>
+        <div className="lg:col-span-2 card p-5 bg-[#0f0f22]/50 border-white/[0.06]">
+          <h3 className="text-white text-sm font-semibold mb-4">This Week</h3>
           <div className="h-64">
             {loading ? (
               <div className="h-full w-full bg-white/[0.02] animate-pulse rounded-xl" />
@@ -272,7 +228,7 @@ export default function AdminDashboardPage() {
                   <Tooltip content={<CustomTooltip />} />
                   <Legend verticalAlign="top" height={36} wrapperStyle={{ fontSize: 11, color: '#94a3b8' }} />
                   <Line type="monotone" dataKey="sessions" name="Sessions Run" stroke="#ef4444" strokeWidth={2} activeDot={{ r: 6 }} />
-                  <Line type="monotone" dataKey="users" name="Active Candidates" stroke="#06b6d4" strokeWidth={2} />
+                  <Line type="monotone" dataKey="users" name="New Users" stroke="#06b6d4" strokeWidth={2} />
                 </LineChart>
               </ResponsiveContainer>
             )}
@@ -343,17 +299,17 @@ export default function AdminDashboardPage() {
                 <UserPlus size={13} className="text-blue-400" />
                 Manage Users
               </Link>
-              <Link to="/admin/settings" className="flex items-center gap-2 p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] text-slate-300 text-xs font-medium transition-colors">
-                <Shield size={13} className="text-purple-400" />
-                System Audit
-              </Link>
               <Link to="/admin/sessions" className="flex items-center gap-2 p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] text-slate-300 text-xs font-medium transition-colors">
                 <Play size={13} className="text-emerald-400" />
                 Manage Sessions
               </Link>
-              <Link to="/admin/settings" className="flex items-center gap-2 p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] text-slate-300 text-xs font-medium transition-colors">
+              <Link to="/admin/logs" className="flex items-center gap-2 p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] text-slate-300 text-xs font-medium transition-colors">
                 <Terminal size={13} className="text-orange-400" />
-                Error Logs
+                System Logs
+              </Link>
+              <Link to="/admin/prompts" className="flex items-center gap-2 p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] text-slate-300 text-xs font-medium transition-colors">
+                <FileCode size={13} className="text-purple-400" />
+                Edit Prompts
               </Link>
             </div>
           </div>
@@ -370,7 +326,9 @@ export default function AdminDashboardPage() {
                   </div>
                 ))
               ) : (
-                stats?.recentErrors?.map((err) => (
+                !stats?.recentErrors?.length ? (
+                  <p className="text-slate-500 text-xs py-4 text-center">No warnings recorded</p>
+                ) : stats.recentErrors.map((err) => (
                   <div key={err.id} className="p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.04] flex items-start gap-2.5">
                     <AlertCircle size={14} className={`flex-shrink-0 mt-0.5
                       ${err.severity === 'error' ? 'text-red-400' :

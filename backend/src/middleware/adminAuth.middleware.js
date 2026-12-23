@@ -6,7 +6,7 @@
  * protection layer, independent of regular user auth.
  *
  * Roles hierarchy:
- *   super_admin > admin > support / content_manager > candidate
+ *   super_admin > admin > support > candidate
  *   What each role may do is decided per route by requirePermission (rbac.js).
  *
  * Middleware:

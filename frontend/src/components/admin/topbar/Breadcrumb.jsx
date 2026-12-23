@@ -19,11 +19,7 @@ const SEGMENT_LABELS = {
   interviews:   'Interviews',
   sessions:     'Sessions',
   resumes:      'Resumes',
-  ats:          'ATS',
-  subscription: 'Subscription',
-  payments:     'Payments',
   analytics:    'Analytics',
-  settings:     'Settings',
 };
 
 // Build breadcrumbs from a pathname string

@@ -1,6 +1,6 @@
 /**
- * removeMockData.js — remove the fake payments and logs that older versions
- * wrote into the database when an admin opened the Payments or Logs page.
+ * removeMockData.js — remove the fake logs that older versions wrote into the
+ * database when an admin opened the Logs page.
  *
  * From backend/:
  *   npm run clean:mock              lists what would be removed
@@ -9,13 +9,9 @@
 
 require('dotenv').config({ path: require('path').join(__dirname, '../../.env') });
 const mongoose = require('mongoose');
-const Transaction = require('../models/Transaction.model');
-const WebhookLog = require('../models/WebhookLog.model');
 const AuditLog = require('../models/AuditLog.model');
 
 const TARGETS = [
-  ['transactions', Transaction, { transactionId: /^ch_stripe_[A-Z0-9]{1,8}$/ }],
-  ['webhook logs', WebhookLog, { 'payload.id': /^evt_[0-4]$/ }],
   ['audit logs', AuditLog, {
     $or: [
       { 'metadata.ip': '192.168.1.5', 'metadata.method': 'JWT_Login' },

@@ -166,24 +166,18 @@ export const AdminAuthProvider = ({ children }) => {
   // ─── Derived helpers ──────────────────────────────────────────
   const adminRole    = state.admin?.role ?? null;
   const isSuperAdmin = adminRole === 'super_admin';
-  const isAdmin      = ['admin', 'super_admin', 'support', 'content_manager'].includes(adminRole);
+  const isAdmin      = ['admin', 'super_admin', 'support'].includes(adminRole);
 
   const FALLBACK_PERMISSIONS = {
     super_admin: ['*'],
     admin: [
       'view:users', 'update:users',
-      'view:templates', 'create:templates', 'update:templates', 'delete:templates',
-      'view:payments',
       'view:prompts', 'update:prompts',
-      'view:logs', 'view:analytics', 'view:settings', 'update:settings',
+      'view:logs', 'view:analytics',
       'delete:content',
-    ],
-    content_manager: [
-      'view:templates', 'create:templates', 'update:templates', 'delete:templates',
     ],
     support: [
       'view:users', 'update:users',
-      'view:payments', 'refund:payments',
       'view:logs',
     ],
   };

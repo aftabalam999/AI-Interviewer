@@ -3,7 +3,7 @@
  *
  * The main admin sidebar.
  * Features:
- *  - Grouped navigation (Main, AI Tools, Finance, System)
+ *  - Grouped navigation (Main, System)
  *  - Collapsible (icon-only) mode on desktop
  *  - Animated active state with gradient highlight
  *  - Shows role badge (Super Admin crown / Admin)
@@ -16,9 +16,8 @@
 
 import { NavLink } from 'react-router-dom';
 import {
-  LayoutDashboard, Users, Briefcase, MessageSquare, FileText,
-  Target, CreditCard, DollarSign, BarChart2, Settings,
-  Shield, Crown, LogOut, RefreshCw, Terminal,
+  LayoutDashboard, Users, MessageSquare, FileText, History,
+  BarChart2, Shield, Crown, LogOut, Terminal, FileCode,
 } from 'lucide-react';
 import { useAdminAuth } from '@/context';
 
@@ -30,30 +29,17 @@ const NAV_GROUPS = [
     items: [
       { to: '/admin',            label: 'Dashboard',    icon: LayoutDashboard, end: true },
       { to: '/admin/users',      label: 'Users',         icon: Users,           permission: 'view:users' },
-      { to: '/admin/interviews', label: 'Interviews',    icon: MessageSquare,   permission: 'view:templates' },
+      { to: '/admin/interviews', label: 'Interviews',    icon: MessageSquare,   permission: 'view:users' },
+      { to: '/admin/sessions',   label: 'Sessions',      icon: History,         permission: 'view:users' },
       { to: '/admin/resumes',    label: 'Resumes',       icon: FileText,        permission: 'view:users' },
-    ],
-  },
-  {
-    label: 'AI Tools',
-    items: [
-      { to: '/admin/ats',        label: 'ATS',           icon: Target,          permission: 'view:templates' },
-    ],
-  },
-  {
-    label: 'Finance',
-    items: [
-      { to: '/admin/subscription', label: 'Subscription', icon: CreditCard,       permission: 'view:settings' },
-      { to: '/admin/payments',     label: 'Payments',     icon: DollarSign,       permission: 'view:payments' },
     ],
   },
   {
     label: 'System',
     items: [
-      { to: '/admin/prompts',    label: 'Prompt Editor',icon: FileText,        permission: 'view:prompts' },
+      { to: '/admin/prompts',    label: 'Prompt Editor',icon: FileCode,        permission: 'view:prompts' },
       { to: '/admin/logs',       label: 'System Logs',  icon: Terminal,        permission: 'view:logs' },
       { to: '/admin/analytics',  label: 'Analytics',    icon: BarChart2,       permission: 'view:analytics' },
-      { to: '/admin/settings',   label: 'Settings',     icon: Settings,        permission: 'view:settings' },
     ],
   },
 ];
@@ -143,7 +129,7 @@ export default function AdminSidebar({ collapsed, onNavClick }) {
                   <span className="text-amber-400 text-[10px] font-semibold">Super Admin</span>
                 </>
               ) : (
-                <span className="text-red-400 text-[10px] font-semibold">Admin Panel</span>
+                <span className="text-red-400 text-[10px] font-semibold">{admin?.role === 'support' ? 'Support' : 'Admin Panel'}</span>
               )}
             </div>
           </div>
