@@ -8,56 +8,39 @@
  *  - "Mark all read" action
  *  - Closes on outside click (via useRef + useEffect)
  *
- * In Phase 2, notifications are static demo data.
- * In a later phase, replace with a real-time API call.
+ * Shows the latest platform activity from the admin stats endpoint.
  */
 
 import { useState, useRef, useEffect } from 'react';
-import { Bell, Users, Briefcase, AlertCircle, CheckCheck, X } from 'lucide-react';
+import { Bell, Users, Briefcase, FileText, CheckCheck, X } from 'lucide-react';
+import { getAdminStats } from '@/services/admin.service';
 
-// Demo notifications — replace with API call in a later phase
-const DEMO_NOTIFICATIONS = [
-  {
-    id: 1,
-    type: 'user',
-    icon: Users,
-    iconColor: 'text-blue-400',
-    iconBg: 'bg-blue-500/10',
-    title: 'New user registered',
-    message: 'sarah.dev@gmail.com just signed up',
-    time: '2 min ago',
-    read: false,
-  },
-  {
-    id: 2,
-    type: 'interview',
-    icon: Briefcase,
-    iconColor: 'text-purple-400',
-    iconBg: 'bg-purple-500/10',
-    title: 'Interview completed',
-    message: 'John Doe completed Senior React Developer interview',
-    time: '15 min ago',
-    read: false,
-  },
-  {
-    id: 3,
-    type: 'alert',
-    icon: AlertCircle,
-    iconColor: 'text-amber-400',
-    iconBg: 'bg-amber-500/10',
-    title: 'High session load',
-    message: '50+ active interview sessions running',
-    time: '1 hr ago',
-    read: true,
-  },
-];
+const SEEN_KEY = 'admin-notifications-seen';
+
+const TYPE_STYLES = {
+  user:    { icon: Users,     iconColor: 'text-blue-400',   iconBg: 'bg-blue-500/10' },
+  session: { icon: Briefcase, iconColor: 'text-purple-400', iconBg: 'bg-purple-500/10' },
+  resume:  { icon: FileText,  iconColor: 'text-orange-400', iconBg: 'bg-orange-500/10' },
+};
 
 export default function NotificationDropdown() {
   const [open, setOpen]             = useState(false);
-  const [notifications, setNotifs]  = useState(DEMO_NOTIFICATIONS);
+  const [notifications, setNotifs]  = useState([]);
   const dropdownRef                 = useRef(null);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+
+  useEffect(() => {
+    const lastSeen = Number(localStorage.getItem(SEEN_KEY)) || 0;
+    getAdminStats()
+      .then((stats) => setNotifs((stats?.activities || []).map((a) => ({
+        ...a,
+        ...(TYPE_STYLES[a.type] || TYPE_STYLES.user),
+        time: new Date(a.timestamp).toLocaleString(),
+        read: new Date(a.timestamp).getTime() <= lastSeen,
+      }))))
+      .catch(() => {}); // the bell simply stays empty
+  }, []);
 
   // Close on outside click
   useEffect(() => {
@@ -71,6 +54,7 @@ export default function NotificationDropdown() {
   }, []);
 
   const markAllRead = () => {
+    localStorage.setItem(SEEN_KEY, String(Date.now()));
     setNotifs((prev) => prev.map((n) => ({ ...n, read: true })));
   };
 
@@ -173,12 +157,6 @@ export default function NotificationDropdown() {
             )}
           </div>
 
-          {/* Footer */}
-          <div className="px-4 py-2.5 border-t border-white/8 text-center">
-            <button className="text-xs text-slate-500 hover:text-slate-300 transition-colors">
-              View all notifications
-            </button>
-          </div>
         </div>
       )}
     </div>

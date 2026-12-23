@@ -1,52 +1,40 @@
 /**
- * seedAdmin.js — Create the admin user in MongoDB
+ * seedAdmin.js — create the super admin, or reset its password.
  *
- * Run once: node backend/src/scripts/seedAdmin.js
+ * Set ADMIN_EMAIL and ADMIN_PASSWORD in backend/.env, then from backend/ run:
+ *   npm run seed:admin
  */
 
 require('dotenv').config({ path: require('path').join(__dirname, '../../.env') });
 const mongoose = require('mongoose');
-const bcrypt   = require('bcryptjs');
-const User     = require('../models/User.model');
+const User = require('../models/User.model');
 
-const ADMIN = {
-  name:     'Aftab Admin',
-  email:    'aftab@admin.com',
-  password: 'passwore123',
-  role:     'super_admin',   // Super Admin — full platform access
-};
+const MIN_LENGTH = 12;
 
 async function seedAdmin() {
-  try {
-    await mongoose.connect(process.env.MONGO_URI);
-    console.log('✅ Connected to MongoDB');
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
 
-    // Check if admin already exists
-    const existing = await User.findOne({ email: ADMIN.email });
+  if (!email || !password) throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD in backend/.env first.');
+  if (password.length < MIN_LENGTH) throw new Error(`ADMIN_PASSWORD must be at least ${MIN_LENGTH} characters.`);
 
-    if (existing) {
-      // Update role to admin and reset password
-      existing.role     = 'admin';
-      existing.password = ADMIN.password; // pre-save hook will hash it
-      existing.isActive = true;
-      await existing.save();
-      console.log(`✅ Admin user updated: ${ADMIN.email}`);
-    } else {
-      await User.create(ADMIN);
-      console.log(`✅ Admin user created: ${ADMIN.email}`);
-    }
+  await mongoose.connect(process.env.MONGO_URI);
 
-    console.log(`\n🔑 Login credentials:`);
-    console.log(`   Email:    ${ADMIN.email}`);
-    console.log(`   Password: ${ADMIN.password}`);
-    console.log(`   Role:     admin\n`);
+  const admin = await User.findOne({ email }) || new User({ email, name: process.env.ADMIN_NAME || 'Admin' });
+  const isNew = admin.isNew;
+  admin.role = 'super_admin';
+  admin.password = password; // hashed by the pre-save hook
+  admin.isActive = true;
+  admin.isBanned = false;
+  if (!isNew) admin.passwordChangedAt = new Date(); // signs out existing sessions
+  await admin.save();
 
-  } catch (err) {
-    console.error('❌ Error seeding admin:', err.message);
-  } finally {
-    await mongoose.disconnect();
-    process.exit(0);
-  }
+  console.log(`Super admin ${isNew ? 'created' : 'updated'}: ${email}`);
 }
 
-seedAdmin();
+seedAdmin()
+  .catch((err) => {
+    console.error('Error seeding admin:', err.message);
+    process.exitCode = 1;
+  })
+  .finally(() => mongoose.disconnect());

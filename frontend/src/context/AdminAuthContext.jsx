@@ -127,8 +127,15 @@ export const AdminAuthProvider = ({ children }) => {
     const handleForceLogout = () => {
       dispatch({ type: ACTIONS.LOGOUT });
     };
+    const handleToken = (e) => {
+      dispatch({ type: ACTIONS.SET_TOKEN, payload: e.detail });
+    };
     window.addEventListener('admin:logout', handleForceLogout);
-    return () => window.removeEventListener('admin:logout', handleForceLogout);
+    window.addEventListener('admin:token', handleToken);
+    return () => {
+      window.removeEventListener('admin:logout', handleForceLogout);
+      window.removeEventListener('admin:token', handleToken);
+    };
   }, []);
 
   // ─── Actions ──────────────────────────────────────────────────
@@ -176,7 +183,8 @@ export const AdminAuthProvider = ({ children }) => {
       'view:templates', 'create:templates', 'update:templates', 'delete:templates',
       'view:payments', 'view:scraper', 'run:scraper',
       'view:prompts', 'update:prompts',
-      'view:logs', 'view:analytics', 'view:settings', 'update:settings'
+      'view:logs', 'view:analytics', 'view:settings', 'update:settings',
+      'delete:content',
     ],
     content_manager: [
       'view:jobs', 'create:jobs', 'update:jobs', 'delete:jobs',

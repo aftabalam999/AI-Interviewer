@@ -8,8 +8,7 @@ import {
 import { userAPI } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import {
-  RadialBarChart, RadialBar, ResponsiveContainer,
-  AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid
+  RadialBarChart, RadialBar, PolarAngleAxis, ResponsiveContainer
 } from 'recharts';
 
 const StatCard = ({ icon: Icon, label, value, sub, color }) => (
@@ -42,7 +41,7 @@ export default function DashboardPage() {
   }, []);
 
   const scoreData = [
-    { name: 'Score', value: stats?.averageScore ?? 0, fill: '#6366f1' },
+    { name: 'Score', value: Number(stats?.averageScore) || 0, fill: '#6366f1' },
   ];
 
   return (
@@ -92,6 +91,8 @@ export default function DashboardPage() {
           <h3 className="text-sm font-medium text-slate-400 mb-4">Average Performance</h3>
           <ResponsiveContainer width="100%" height={160}>
             <RadialBarChart innerRadius="60%" outerRadius="90%" data={scoreData} startAngle={90} endAngle={-270}>
+              {/* Without a fixed domain the bar always fills the circle */}
+              <PolarAngleAxis type="number" domain={[0, 100]} tick={false} axisLine={false} />
               <RadialBar background={{ fill: '#2a2a4a' }} dataKey="value" cornerRadius={8} />
             </RadialBarChart>
           </ResponsiveContainer>
@@ -127,7 +128,7 @@ export default function DashboardPage() {
                       <Building2 className="w-4 h-4 text-brand-400" />
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-white">{session.interviewId?.jobTitle}</p>
+                      <p className="text-sm font-medium text-white">{session.interviewId?.jobTitle || 'Deleted interview'}</p>
                       <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
                         <Clock className="w-3 h-3" />
                         {new Date(session.createdAt).toLocaleDateString()}

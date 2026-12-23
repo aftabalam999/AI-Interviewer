@@ -5,8 +5,6 @@ const User = require('../models/User.model');
 const AppError = require('../utils/AppError');
 const { generateAccessToken, generateRefreshToken, sendTokenResponse } = require('../utils/jwt.utils');
 
-const ADMIN_EMAIL = 'aftab@admin.com';
-
 const getGoogleRedirectUri = () => process.env.GOOGLE_REDIRECT_URI || 'http://localhost:5000/api/auth/google/callback';
 
 exports.googleAuth = (req, res) => {
@@ -15,7 +13,7 @@ exports.googleAuth = (req, res) => {
   }
 
   const state = crypto.randomBytes(24).toString('hex');
-  res.setHeader('Set-Cookie', `google_oauth_state=${state}; HttpOnly; SameSite=Lax; Path=/; Max-Age=600`);
+  res.setHeader('Set-Cookie', `google_oauth_state=${state}; HttpOnly; SameSite=Lax; Path=/; Max-Age=600${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
 
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID,
@@ -59,14 +57,22 @@ exports.googleCallback = async (req, res) => {
       return res.redirect(`${clientUrl}/register?googleError=unverified`);
     }
 
-    let user = await User.findOne({ email: profile.email });
+    let user = await User.findOne({ email: profile.email.toLowerCase() }).select('+googleId');
     if (!user) {
       user = await User.create({
-        name: profile.name || profile.email.split('@')[0],
+        name: (profile.name?.trim().length >= 2 ? profile.name.trim() : `User ${profile.email.split('@')[0]}`).slice(0, 50),
         email: profile.email,
         password: crypto.randomBytes(32).toString('hex'),
         avatar: profile.picture || null,
+        googleId: profile.sub,
       });
+    } else if (user.role === 'candidate' && !user.googleId) {
+      // Registration does not verify emails, so somebody else may have created this
+      // account first. Google has now proven who owns the address: drop the old
+      // password and every session opened with it.
+      user.googleId = profile.sub;
+      user.password = crypto.randomBytes(32).toString('hex');
+      user.passwordChangedAt = new Date();
     }
 
     if (!user.isActive || user.isBanned) {
@@ -99,9 +105,8 @@ exports.register = async (req, res, next) => {
     return next(new AppError('An account with this email already exists.', 409));
   }
 
-  // Assign super_admin role automatically for the designated admin email
-  const role = email.toLowerCase() === ADMIN_EMAIL ? 'super_admin' : 'candidate';
-  const user = await User.create({ name, email, password, role });
+  // Self-registration only ever creates candidates; admins come from `npm run seed:admin`.
+  const user = await User.create({ name, email, password });
   sendTokenResponse(user, 201, res);
 };
 
@@ -127,11 +132,6 @@ exports.login = async (req, res, next) => {
     return next(new AppError('Your account has been banned due to violation of terms.', 403));
   }
 
-  // Ensure admin email always has super_admin role (self-healing)
-  if (email.toLowerCase() === ADMIN_EMAIL && user.role !== 'super_admin') {
-    user.role = 'super_admin';
-  }
-
   // Update last login
   user.lastLogin = new Date();
   await user.save({ validateBeforeSave: false });
@@ -150,10 +150,12 @@ exports.refreshToken = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
-    const user = await User.findById(decoded.id);
+    const user = await User.findById(decoded.id).select('+passwordChangedAt');
     if (!user) return next(new AppError('User no longer exists.', 401));
+    if (!user.isActive || user.isBanned || user.changedPasswordAfter(decoded.iat)) {
+      return next(new AppError('Session is no longer valid. Please log in again.', 401));
+    }
 
-    const { generateAccessToken } = require('../utils/jwt.utils');
     const accessToken = generateAccessToken(user._id);
 
     res.status(200).json({ success: true, accessToken });

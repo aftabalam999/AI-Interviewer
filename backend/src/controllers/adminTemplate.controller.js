@@ -7,6 +7,7 @@
 
 const InterviewTemplate = require('../models/InterviewTemplate.model');
 const AppError          = require('../utils/AppError');
+const { toStr, containsFilter, getPagination } = require('../utils/query');
 
 // ─── POST /api/admin/templates ─────────────────────────────────────
 exports.createTemplate = async (req, res, next) => {
@@ -39,15 +40,13 @@ exports.createTemplate = async (req, res, next) => {
 
 // ─── GET /api/admin/templates ──────────────────────────────────────
 exports.getAllTemplates = async (req, res) => {
-  const page  = parseInt(req.query.page)  || 1;
-  const limit = parseInt(req.query.limit) || 12;
-  const skip  = (page - 1) * limit;
-  const search     = req.query.search || '';
-  const difficulty = req.query.difficulty;
+  const { page, limit, skip } = getPagination(req.query, 12);
+  const search     = toStr(req.query.search).trim();
+  const difficulty = toStr(req.query.difficulty);
 
   const filter = {};
   if (search) {
-    filter.name = { $regex: search, $options: 'i' };
+    filter.name = containsFilter(search);
   }
   if (difficulty && difficulty !== 'all') {
     filter.difficulty = difficulty;

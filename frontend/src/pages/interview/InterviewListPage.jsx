@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Plus, Briefcase, Clock, Trash2, Play, ChevronRight, Search, Filter } from 'lucide-react';
+import { Plus, Briefcase, Clock, Trash2, Play, ChevronRight, Search, Sparkles, Loader2, RotateCcw } from 'lucide-react';
 import { interviewAPI } from '@/services/api';
+import { useDebounce } from '@/utils/useDebounce';
 import toast from 'react-hot-toast';
 
 const STATUS_MAP = {
@@ -19,26 +20,56 @@ const GEN_MAP = {
   failed:     { label: 'Failed',     cls: 'badge-danger'  },
 };
 
+const PAGE_SIZE = 10;
+
 export default function InterviewListPage() {
+  const navigate = useNavigate();
   const [interviews, setInterviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [deleting, setDeleting] = useState(null);
+  const [generating, setGenerating] = useState(null);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const debouncedSearch = useDebounce(search.trim(), 300);
 
-  useEffect(() => {
-    interviewAPI.getAll()
-      .then(({ data }) => setInterviews(data.interviews || []))
-      .catch(() => toast.error('Failed to load interviews'))
-      .finally(() => setLoading(false));
-  }, []);
+  const fetchInterviews = useCallback(async () => {
+    try {
+      const { data } = await interviewAPI.getAll({ page, limit: PAGE_SIZE, search: debouncedSearch || undefined });
+      setInterviews(data.interviews || []);
+      setTotal(data.total || 0);
+      setTotalPages(data.totalPages || 1);
+      if (page > 1 && !data.interviews?.length) setPage(page - 1); // last item of a page was deleted
+    } catch {
+      toast.error('Failed to load interviews');
+    } finally {
+      setLoading(false);
+    }
+  }, [page, debouncedSearch]);
+
+  useEffect(() => { fetchInterviews(); }, [fetchInterviews]);
+
+  const handleGenerate = async (id) => {
+    setGenerating(id);
+    try {
+      await interviewAPI.generateQuestions(id);
+      navigate(`/interviews/${id}/session`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to generate questions');
+      fetchInterviews();
+    } finally {
+      setGenerating(null);
+    }
+  };
 
   const handleDelete = async (id) => {
     if (!window.confirm('Delete this interview?')) return;
     setDeleting(id);
     try {
       await interviewAPI.delete(id);
-      setInterviews((prev) => prev.filter((i) => i._id !== id));
       toast.success('Interview deleted');
+      fetchInterviews();
     } catch {
       toast.error('Failed to delete interview');
     } finally {
@@ -46,19 +77,13 @@ export default function InterviewListPage() {
     }
   };
 
-  const filtered = interviews.filter(
-    (i) =>
-      i.jobTitle?.toLowerCase().includes(search.toLowerCase()) ||
-      i.company?.toLowerCase().includes(search.toLowerCase())
-  );
-
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
         <div>
           <h2 className="text-2xl font-display font-bold text-white">My Interviews</h2>
-          <p className="text-slate-400 mt-1">{interviews.length} interview{interviews.length !== 1 ? 's' : ''} created</p>
+          <p className="text-slate-400 mt-1">{total} interview{total !== 1 ? 's' : ''} {debouncedSearch ? 'found' : 'created'}</p>
         </div>
         <Link to="/interviews/new" className="btn-primary flex-shrink-0">
           <Plus className="w-4 h-4" /> New Interview
@@ -73,7 +98,7 @@ export default function InterviewListPage() {
           placeholder="Search by title or company..."
           className="form-input pl-10"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
         />
       </div>
 
@@ -87,7 +112,7 @@ export default function InterviewListPage() {
             </div>
           ))}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : interviews.length === 0 ? (
         <div className="card p-16 text-center">
           <Briefcase className="w-14 h-14 text-slate-600 mx-auto mb-4" />
           <h3 className="text-lg font-semibold text-white mb-2">
@@ -104,10 +129,14 @@ export default function InterviewListPage() {
         </div>
       ) : (
         <div className="grid gap-4">
-          {filtered.map((interview, idx) => {
+          {interviews.map((interview, idx) => {
             const statusInfo = STATUS_MAP[interview.status] || STATUS_MAP.draft;
             const genInfo = GEN_MAP[interview.generationStatus] || GEN_MAP.pending;
-            const canStart = interview.status === 'ready';
+            const action = {
+              ready:       { label: 'Start',          icon: Play,         cls: 'btn-primary' },
+              in_progress: { label: 'Resume',         icon: ChevronRight, cls: 'btn-primary' },
+              completed:   { label: 'Practice Again', icon: RotateCcw,    cls: 'btn-secondary' },
+            }[interview.status];
 
             return (
               <motion.div
@@ -152,20 +181,38 @@ export default function InterviewListPage() {
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
-                    {canStart ? (
-                      <Link to={`/interviews/${interview._id}/session`} className="btn-primary">
-                        <Play className="w-4 h-4" /> Start
+                    {action ? (
+                      <Link to={`/interviews/${interview._id}/session`} className={action.cls}>
+                        <action.icon className="w-4 h-4" /> {action.label}
                       </Link>
                     ) : (
-                      <Link to={`/interviews/${interview._id}/session`} className="btn-secondary">
-                        View <ChevronRight className="w-4 h-4" />
-                      </Link>
+                      <button
+                        onClick={() => handleGenerate(interview._id)}
+                        disabled={generating !== null}
+                        className="btn-secondary"
+                      >
+                        {generating === interview._id
+                          ? <><Loader2 className="w-4 h-4 animate-spin" /> Generating...</>
+                          : <><Sparkles className="w-4 h-4" /> Generate Questions</>}
+                      </button>
                     )}
                   </div>
                 </div>
               </motion.div>
             );
           })}
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-2">
+          <button onClick={() => setPage(page - 1)} disabled={page === 1} className="btn-secondary px-4 py-2 disabled:opacity-30">
+            &larr; Prev
+          </button>
+          <span className="text-sm text-slate-400 px-2">Page {page} of {totalPages}</span>
+          <button onClick={() => setPage(page + 1)} disabled={page === totalPages} className="btn-secondary px-4 py-2 disabled:opacity-30">
+            Next &rarr;
+          </button>
         </div>
       )}
     </div>

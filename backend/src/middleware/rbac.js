@@ -16,7 +16,8 @@ const ROLE_PERMISSIONS = {
     'view:templates', 'create:templates', 'update:templates', 'delete:templates',
     'view:payments', 'view:scraper', 'run:scraper',
     'view:prompts', 'update:prompts',
-    'view:logs', 'view:analytics', 'view:settings', 'update:settings'
+    'view:logs', 'view:analytics', 'view:settings', 'update:settings',
+    'delete:content',
   ],
   content_manager: [
     'view:jobs', 'create:jobs', 'update:jobs', 'delete:jobs',
@@ -29,6 +30,9 @@ const ROLE_PERMISSIONS = {
     'view:logs',
   ],
 };
+
+// Every role that may sign in to the admin panel
+const ADMIN_ROLES = Object.keys(ROLE_PERMISSIONS);
 
 // Evaluate permissions check
 const hasPermission = (role, permission) => {
@@ -43,8 +47,8 @@ const getRolePermissions = (role) => {
   return ROLE_PERMISSIONS[role] || [];
 };
 
-// Express check permission middleware
-const requirePermission = (permission) => {
+// Express check permission middleware — passes if the role holds any of them
+const requirePermission = (...permissions) => {
   return (req, res, next) => {
     // req.admin must be attached by auth middleware
     const admin = req.admin;
@@ -52,7 +56,7 @@ const requirePermission = (permission) => {
       return next(new AppError('Authentication required.', 401));
     }
 
-    if (!hasPermission(admin.role, permission)) {
+    if (!permissions.some((p) => hasPermission(admin.role, p))) {
       return next(new AppError('Forbidden: Insufficient privileges for this action.', 403));
     }
 
@@ -62,6 +66,7 @@ const requirePermission = (permission) => {
 
 module.exports = {
   ROLE_PERMISSIONS,
+  ADMIN_ROLES,
   hasPermission,
   getRolePermissions,
   requirePermission,

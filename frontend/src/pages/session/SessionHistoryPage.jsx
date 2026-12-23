@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { History, Clock, ChevronRight, Building2, Trophy } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { sessionAPI } from '@/services/api';
 
 const STATUS_BADGE = {
@@ -25,6 +26,7 @@ export default function SessionHistoryPage() {
         setTotalPages(data.totalPages || 1);
         setPage(p);
       })
+      .catch(() => toast.error('Failed to load session history'))
       .finally(() => setLoading(false));
   };
 
@@ -58,6 +60,7 @@ export default function SessionHistoryPage() {
           <div className="grid gap-3">
             {sessions.map((session, idx) => {
               const score = session.overallScore;
+              const canResume = ['started', 'in_progress'].includes(session.status) && session.interviewId;
               const scoreColor = score === null ? 'text-slate-500' :
                 score >= 70 ? 'text-emerald-400' : score >= 40 ? 'text-amber-400' : 'text-red-400';
 
@@ -69,7 +72,8 @@ export default function SessionHistoryPage() {
                   transition={{ delay: idx * 0.04 }}
                 >
                   <Link
-                    to={session.status === 'completed' ? `/sessions/${session._id}/results` : '#'}
+                    to={session.status === 'completed' ? `/sessions/${session._id}/results`
+                      : canResume ? `/interviews/${session.interviewId._id}/session` : '#'}
                     className="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-brand-500/40 transition-all group"
                   >
                     <div className="flex items-start gap-4">
@@ -109,7 +113,8 @@ export default function SessionHistoryPage() {
                       ) : (
                         <span className="text-slate-600 text-sm">—</span>
                       )}
-                      {session.status === 'completed' && (
+                      {canResume && <span className="text-sm text-brand-400 font-medium">Resume</span>}
+                      {(session.status === 'completed' || canResume) && (
                         <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-brand-400 transition-colors" />
                       )}
                     </div>

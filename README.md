@@ -74,7 +74,7 @@ Groq answer evaluation and follow-up responses
 Scores, strengths, weaknesses, and recommendations
 ```
 
-The retrieval layer uses LangChain text splitters and OpenAI embeddings. The current vector store is in-memory rather than a durable vector database.
+The retrieval layer uses a custom section-aware chunker and OpenAI embeddings. The current vector store is in-memory rather than a durable vector database.
 
 ## Technology
 
@@ -83,11 +83,11 @@ The retrieval layer uses LangChain text splitters and OpenAI embeddings. The cur
 - Node.js 18+ and Express
 - MongoDB with Mongoose
 - Groq SDK for parsing, question generation, evaluation, and follow-ups
-- LangChain and OpenAI embeddings for RAG
+- OpenAI embeddings (through LangChain) for RAG
 - Socket.IO for real-time interview interactions
 - Cloudinary and Multer for file uploads
 - JWT, bcryptjs, Google OAuth, Helmet, CORS, and rate limiting
-- Redis/ioredis support
+- Redis support
 - Winston and Morgan logging
 
 ### Frontend
@@ -224,6 +224,8 @@ The complete template is in [`backend/.env.example`](backend/.env.example).
 | `REDIS_URL` | No | Redis connection URL |
 | `REDIS_HOST` / `REDIS_PORT` | No | Redis host configuration |
 | `GROQ_MODEL` | No | Groq model override |
+| `TRUST_PROXY` | No | Number of proxies in front of the API; default `1` in production, `0` otherwise |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Seeding only | Super admin created by `npm run seed:admin` |
 
 Compression settings are also supported through `COMPRESSION_THRESHOLD_BYTES` and `COMPRESSION_LEVEL`.
 
@@ -314,6 +316,8 @@ Individual write and destructive operations are protected by admin permissions; 
 | `npm start` | Start production server |
 | `npm run build` | Backend no-op build check |
 | `npm test` | Run Jest |
+| `npm run seed:admin` | Create the super admin or reset its password |
+| `npm run clean:mock` | List fake payments and logs left by older versions (`-- --delete` removes them) |
 
 ### Frontend
 
@@ -326,16 +330,16 @@ Individual write and destructive operations are protected by admin permissions; 
 
 ## Current limitations and production notes
 
-- Resume uploads allow PDF, DOC, and DOCX containers, but the implemented text extraction path is PDF-focused.
+- Text is extracted from PDF, DOC, and DOCX resumes; scanned documents without text are not supported.
 - Uploads are limited to 5 MB.
 - Job descriptions must contain at least 50 characters.
 - Interviews support between 3 and 20 questions.
 - RAG embeddings are held in memory and are not persisted to a vector database.
 - If embedding generation is unavailable, the RAG service can fall back to raw resume/job-description context.
-- The chunk-preview route is intended for development diagnostics and should be restricted or removed before production.
-- The admin payment area currently exposes administrative payment views and mock/fallback data rather than a complete payment processor integration.
-- Socket.IO event authorization should be reviewed before exposing live interview sessions to untrusted clients.
-- Review [`backend/src/scripts/seedAdmin.js`](backend/src/scripts/seedAdmin.js) before use and replace any default administrative credentials.
+- The chunk-preview route is only available outside production.
+- No payment processor is connected. A refund in the admin panel only updates the record; it does not move money.
+- Platform settings, interview templates, credits, and the ATS screen are stored or shown in the admin panel but do not affect interviews yet.
+- Earlier versions shipped a default admin password in this repository. If it was ever used, run `npm run seed:admin` with a new one.
 
 ## Security
 

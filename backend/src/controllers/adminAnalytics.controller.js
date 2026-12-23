@@ -9,7 +9,6 @@
 const User        = require('../models/User.model');
 const Session     = require('../models/Session.model');
 const Transaction = require('../models/Transaction.model');
-const AppError    = require('../utils/AppError');
 
 // Helper to stagger date intervals
 const getStartDateFromRange = (range) => {
@@ -27,6 +26,41 @@ const getStartDateFromRange = (range) => {
   }
 };
 
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const RETENTION_WEEKS = 5;
+
+/**
+ * Weekly retention: of the candidates who signed up at least N weeks ago, the
+ * share that ran a session during week N after signing up.
+ */
+const getRetention = async () => {
+  const activity = await Session.aggregate([
+    { $lookup: { from: User.collection.name, localField: 'userId', foreignField: '_id', as: 'user' } },
+    { $unwind: '$user' },
+    { $match: { 'user.role': 'candidate' } },
+    {
+      $group: {
+        _id: {
+          userId: '$userId',
+          week: { $floor: { $divide: [{ $subtract: ['$createdAt', '$user.createdAt'] }, WEEK_MS] } },
+        },
+      },
+    },
+    { $match: { '_id.week': { $gte: 0, $lt: RETENTION_WEEKS } } },
+    { $group: { _id: '$_id.week', users: { $sum: 1 } } },
+  ]);
+  const activeByWeek = Object.fromEntries(activity.map((a) => [a._id, a.users]));
+
+  return Promise.all(Array.from({ length: RETENTION_WEEKS }, async (_, week) => {
+    const eligible = await User.countDocuments({
+      role: 'candidate',
+      createdAt: { $lte: new Date(Date.now() - week * WEEK_MS) },
+    });
+    const rate = eligible ? Math.round(((activeByWeek[week] || 0) / eligible) * 1000) / 10 : 0;
+    return { cohort: week === 0 ? 'Week 0 (Start)' : `Week ${week}`, rate };
+  }));
+};
+
 // ─── GET /api/admin/analytics ──────────────────────────────────────
 exports.getAnalytics = async (req, res) => {
   const range = req.query.range || '30d';
@@ -39,7 +73,6 @@ exports.getAnalytics = async (req, res) => {
     Session.countDocuments(),
     Session.countDocuments({ status: 'completed' }),
   ]);
-  const totalJobs = 0;
 
   // Calculations
   const conversionRate = totalCandidates > 0 ? parseFloat(((premiumCandidates / totalCandidates) * 100).toFixed(2)) : 0;
@@ -112,16 +145,8 @@ exports.getAnalytics = async (req, res) => {
   const formattedUsersTrend     = fillMissingDates(registrationsTrend, 'count');
   const formattedRevenueTrend   = fillMissingDates(revenueTrend, 'amount');
   const formattedSessionsTrend  = fillMissingDates(sessionsTrend, 'count');
-  const formattedJobsTrend      = [];
 
-  // 6. Retention cohort simulation (stagger cohort weeks)
-  const retentionCohort = [
-    { cohort: 'Week 0 (Start)', rate: 100 },
-    { cohort: 'Week 1', rate: 72.5 },
-    { cohort: 'Week 2', rate: 58.0 },
-    { cohort: 'Week 3', rate: 45.2 },
-    { cohort: 'Week 4', rate: 38.9 },
-  ];
+  const retentionCohort = await getRetention();
 
   res.status(200).json({
     success: true,
@@ -130,7 +155,6 @@ exports.getAnalytics = async (req, res) => {
         totalCandidates,
         premiumCandidates,
         conversionRate,
-        totalJobs,
         activeSessionsCount,
         completedSessionsCount,
         completionRate,
@@ -140,7 +164,6 @@ exports.getAnalytics = async (req, res) => {
         users: formattedUsersTrend,
         revenue: formattedRevenueTrend,
         sessions: formattedSessionsTrend,
-        jobs: formattedJobsTrend,
       },
       retention: retentionCohort,
     }

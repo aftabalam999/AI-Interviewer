@@ -36,7 +36,7 @@ const getStoredAuth = () => {
 api.interceptors.request.use(
   (config) => {
     const { accessToken } = getStoredAuth();
-    if (accessToken) {
+    if (accessToken && !config.headers.Authorization) {
       config.headers.Authorization = `Bearer ${accessToken}`;
     }
     return config;
@@ -100,7 +100,8 @@ api.interceptors.response.use(
       const zustandStore = raw ? JSON.parse(raw) : { state: {} };
       zustandStore.state = { ...zustandStore.state, accessToken: newToken };
       localStorage.setItem('ai-interview-auth', JSON.stringify(zustandStore));
-
+      // Keep the in-memory store in step, or its next save restores the old token
+      window.dispatchEvent(new CustomEvent('auth:token', { detail: newToken }));
 
       processQueue(null, newToken);
       originalRequest.headers.Authorization = `Bearer ${newToken}`;

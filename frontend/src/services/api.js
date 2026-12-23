@@ -1,5 +1,8 @@
 import api from '@/lib/axios';
 
+// AI calls regularly take longer than the default 30s timeout
+const AI_TIMEOUT = { timeout: 120_000 };
+
 // ── Auth ───────────────────────────────────────────────────────────
 export const authAPI = {
   getMe: () => api.get('/auth/me'),
@@ -18,18 +21,19 @@ export const resumeAPI = {
   upload: (formData) =>
     api.post('/resumes/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      ...AI_TIMEOUT,
     }),
   getAll: () => api.get('/resumes'),
   delete: (id) => api.delete(`/resumes/${id}`),
   setDefault: (id) => api.patch(`/resumes/${id}/default`),
   parse: (id, jobDescription = '') =>
-    api.post(`/resumes/${id}/parse`, { jobDescription }),
+    api.post(`/resumes/${id}/parse`, { jobDescription }, AI_TIMEOUT),
 };
 
 // ── Interview ──────────────────────────────────────────────────────
 export const interviewAPI = {
   create: (data) => api.post('/interviews', data),
-  generateQuestions: (id) => api.post(`/interviews/${id}/generate`),
+  generateQuestions: (id) => api.post(`/interviews/${id}/generate`, {}, AI_TIMEOUT),
   getAll: (params) => api.get('/interviews', { params }),
   getById: (id) => api.get(`/interviews/${id}`),
   delete: (id) => api.delete(`/interviews/${id}`),
@@ -39,7 +43,7 @@ export const interviewAPI = {
 export const sessionAPI = {
   start: (interviewId) => api.post('/sessions/start', { interviewId }),
   submitAnswer: (sessionId, data) => api.post(`/sessions/${sessionId}/answer`, data),
-  complete: (sessionId) => api.post(`/sessions/${sessionId}/complete`),
+  complete: (sessionId) => api.post(`/sessions/${sessionId}/complete`, {}, AI_TIMEOUT),
   getAll: (params) => api.get('/sessions', { params }),
   getById: (id) => api.get(`/sessions/${id}`),
 };

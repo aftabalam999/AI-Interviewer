@@ -28,6 +28,13 @@ const adminRoutes     = require('./routes/admin.routes');
 
 const app = express();
 
+// Behind a proxy (Render, Vercel, nginx) req.ip is the proxy's address unless
+// Express is told how many proxies to trust; without this every visitor shares
+// one rate limit. Override with TRUST_PROXY (0 = directly exposed).
+const defaultHops = process.env.NODE_ENV === 'production' ? 1 : 0;
+const proxyHops = parseInt(process.env.TRUST_PROXY, 10);
+app.set('trust proxy', Number.isNaN(proxyHops) ? defaultHops : proxyHops);
+
 // ─── Database ──────────────────────────────────────────────────────
 connectDB();
 
@@ -82,9 +89,19 @@ app.use('/api/', rateLimit({
   message: { success: false, message: 'Too many requests. Please try again later.' },
 }));
 
+// Failed logins and registrations get a much tighter limit (password guessing).
+app.use(['/api/auth/login', '/api/auth/register', '/api/admin/auth/login'], rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many attempts. Please try again in 15 minutes.' },
+}));
+
 // ─── Body Parsers ──────────────────────────────────────────────────
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 // ─── HTTP Request Logger ───────────────────────────────────────────
 if (process.env.NODE_ENV !== 'test') {

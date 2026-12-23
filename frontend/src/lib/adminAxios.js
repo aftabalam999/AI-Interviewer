@@ -105,6 +105,7 @@ adminApi.interceptors.response.use(
       const newToken = data.accessToken;
 
       setAdminAccessToken(newToken);
+      window.dispatchEvent(new CustomEvent('admin:token', { detail: newToken }));
       processQueue(null, newToken);
       originalRequest.headers.Authorization = `Bearer ${newToken}`;
       return adminApi(originalRequest);

@@ -14,7 +14,7 @@ import {
 } from 'recharts';
 import {
   BarChart2, Calendar, Download, Sparkles, TrendingUp,
-  Percent, Star, Briefcase, Activity, Loader2
+  Percent, Star, Activity, Loader2
 } from 'lucide-react';
 import { getAdminAnalytics } from '@/services/admin.service';
 import toast from 'react-hot-toast';
@@ -227,26 +227,7 @@ export default function AdminAnalyticsPage() {
               </div>
             </div>
 
-            {/* Chart 4: Job listings imports Bar Chart */}
-            <div className="card p-5 bg-[#0f0f22]/30 border-white/[0.06] space-y-4">
-              <h3 className="text-white text-xs font-bold uppercase tracking-wider flex items-center gap-2">
-                <Briefcase size={14} className="text-blue-400" />
-                Scrape Jobs Imports Growth
-              </h3>
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={trends.jobs} margin={{ left: -20, top: 10, right: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
-                    <XAxis dataKey="date" stroke="#64748b" fontSize={10} />
-                    <YAxis stroke="#64748b" fontSize={10} allowDecimals={false} />
-                    <Tooltip contentStyle={{ backgroundColor: '#14142a', border: '1px solid rgba(255,255,255,0.1)', color: '#fff' }} />
-                    <Bar dataKey="count" name="Jobs Posted" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            {/* Chart 5: Weekly Retention Cohort Bar Chart */}
+            {/* Chart 4: Weekly Retention Cohort Bar Chart */}
             <div className="card p-5 bg-[#0f0f22]/30 border-white/[0.06] space-y-4 lg:col-span-2">
               <h3 className="text-white text-xs font-bold uppercase tracking-wider flex items-center gap-2">
                 <Percent size={14} className="text-violet-400" />

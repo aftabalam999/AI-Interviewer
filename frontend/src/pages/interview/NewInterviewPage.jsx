@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -8,7 +8,6 @@ import {
 } from 'lucide-react';
 import { interviewAPI, resumeAPI } from '@/services/api';
 import toast from 'react-hot-toast';
-import { useEffect } from 'react';
 
 const STEPS = ['Job Details', 'Preferences', 'Resume', 'Review'];
 
@@ -48,7 +47,13 @@ export default function NewInterviewPage() {
   const numberOfQuestions = watch('numberOfQuestions');
 
   useEffect(() => {
-    resumeAPI.getAll().then(({ data }) => setResumes(data.resumes || []));
+    resumeAPI.getAll()
+      .then(({ data }) => {
+        const list = data.resumes || [];
+        setResumes(list);
+        setSelectedResume(list.find((r) => r.isDefault)?._id ?? null);
+      })
+      .catch(() => toast.error('Failed to load your resumes'));
   }, []);
 
   const toggleType = (type) => {
@@ -61,6 +66,7 @@ export default function NewInterviewPage() {
 
   const onSubmit = async (formData) => {
     setIsCreating(true);
+    let created = false;
     try {
       // Step 1: Create interview
       const { data: createData } = await interviewAPI.create({
@@ -70,6 +76,7 @@ export default function NewInterviewPage() {
         resumeId: selectedResume,
       });
       const interviewId = createData.interview._id;
+      created = true;
 
       // Step 2: Generate questions
       setIsGenerating(true);
@@ -81,6 +88,8 @@ export default function NewInterviewPage() {
       navigate(`/interviews/${interviewId}/session`);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to create interview', { id: 'gen' });
+      // The interview is saved; the list offers to generate its questions again
+      if (created) navigate('/interviews');
     } finally {
       setIsCreating(false);
       setIsGenerating(false);
@@ -88,7 +97,7 @@ export default function NewInterviewPage() {
   };
 
   const canProceed = () => {
-    if (step === 0) return jobTitle?.trim().length > 0 && jobDescription?.trim().length >= 50;
+    if (step === 0) return jobTitle?.trim().length > 0 && jobDescription?.trim().length >= 50 && jobDescription.length <= 5000;
     return true;
   };
 
@@ -143,10 +152,11 @@ export default function NewInterviewPage() {
                     (min. 50 chars — {jobDescription?.length ?? 0}/5000)
                   </span>
                 </label>
-                <textarea className="form-textarea h-40" placeholder="Paste the full job description here. The more detail, the better the questions..."
+                <textarea className="form-textarea h-40" maxLength={5000} placeholder="Paste the full job description here. The more detail, the better the questions..."
                   {...register('jobDescription', {
                     required: 'Job description is required',
                     minLength: { value: 50, message: 'Please provide at least 50 characters' },
+                    maxLength: { value: 5000, message: 'Please keep it under 5000 characters' },
                   })}
                 />
                 {errors.jobDescription && <p className="form-error">{errors.jobDescription.message}</p>}
@@ -256,7 +266,7 @@ export default function NewInterviewPage() {
                 ))}
 
                 {resumes.length === 0 && (
-                  <p className="text-sm text-slate-500 text-center py-4">No resumes uploaded yet. <a href="/resumes" className="text-brand-400">Upload one →</a></p>
+                  <p className="text-sm text-slate-500 text-center py-4">No resumes uploaded yet. <Link to="/resumes" className="text-brand-400">Upload one →</Link></p>
                 )}
               </div>
             </motion.div>
@@ -289,7 +299,7 @@ export default function NewInterviewPage() {
 
               <div className="p-4 rounded-xl bg-brand-600/10 border border-brand-500/30">
                 <p className="text-brand-300 text-sm">
-                  🤖 AI will generate <strong>{numberOfQuestions}</strong> personalized questions using Groq AI (Llama-3). This usually takes 5–15 seconds.
+                  🤖 AI will generate <strong>{numberOfQuestions}</strong> personalized questions using Groq AI. This usually takes 5–15 seconds.
                 </p>
               </div>
             </motion.div>

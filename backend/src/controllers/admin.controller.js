@@ -5,10 +5,34 @@ const Resume      = require('../models/Resume.model');
 const Transaction = require('../models/Transaction.model');
 const AuditLog    = require('../models/AuditLog.model');
 const AppError    = require('../utils/AppError');
+const { hasPermission } = require('../middleware/rbac');
+const { deleteResumeFiles } = require('../services/resumeStorage.service');
+const { audit } = require('../utils/audit');
+const { toStr, containsFilter, getPagination } = require('../utils/query');
 
-const ADMIN_EMAIL = 'aftab@admin.com';
-const ADMIN_ROLES = ['admin', 'super_admin'];
+const USER_SORT_FIELDS = ['createdAt', 'name', 'email', 'role', 'credits', 'totalSessions', 'lastLogin', 'isActive', 'isPremium'];
 
+// Deletes accounts together with everything they own, uploaded files included.
+const deleteUsersWithData = async (userIds) => {
+  const owned = { userId: { $in: userIds } };
+  const resumes = await Resume.find(owned).select('publicId');
+  await deleteResumeFiles(resumes);
+  await Promise.all([
+    Interview.deleteMany(owned),
+    Session.deleteMany(owned),
+    Resume.deleteMany(owned),
+  ]);
+  await User.deleteMany({ _id: { $in: userIds } });
+};
+
+// Super admins may manage everyone but themselves; admins may manage support
+// and content managers; everybody else may only manage candidates.
+const canManage = (actor, target) => {
+  if (actor._id.equals(target._id)) return false;
+  if (actor.role === 'super_admin') return true;
+  if (actor.role === 'admin') return !['admin', 'super_admin'].includes(target.role);
+  return target.role === 'candidate';
+};
 
 // ─── GET /api/admin/stats ──────────────────────────────────────────
 exports.getStats = async (req, res) => {
@@ -34,8 +58,6 @@ exports.getStats = async (req, res) => {
     Session.countDocuments({ status: 'completed' }),
     Interview.countDocuments({ createdAt: { $gte: today } }),
   ]);
-  const jobsCount = 0;
-
   const freeUsers = Math.max(0, totalUsers - premiumUsers);
   const applicationsCount = totalResumes + totalSessions;
 
@@ -78,8 +100,8 @@ exports.getStats = async (req, res) => {
       activities.push({
         id: `session-${s._id}`,
         type: 'session',
-        title: 'Interview Completed',
-        message: `${s.userId.name} completed mock interview for ${s.interviewId?.jobTitle || 'Developer'}`,
+        title: s.status === 'completed' ? 'Interview Completed' : 'Interview Started',
+        message: `${s.userId.name} ${s.status === 'completed' ? 'completed' : 'started'} mock interview for ${s.interviewId?.jobTitle || 'Developer'}`,
         timestamp: s.createdAt,
         score: s.overallScore,
       });
@@ -104,10 +126,9 @@ exports.getStats = async (req, res) => {
   // Generate charts datasets (User Growth, Revenue, Interviews, Daily Activity)
   const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   
-  const sixMonthsAgo = new Date();
-  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
-  sixMonthsAgo.setDate(1);
-  sixMonthsAgo.setHours(0, 0, 0, 0);
+  // Always work from the 1st: on the 31st, setMonth() skips the shorter months.
+  const now = new Date();
+  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
   const [usersTrend, revTrend, intTrend] = await Promise.all([
     User.aggregate([
@@ -152,8 +173,7 @@ exports.getStats = async (req, res) => {
   let cumulativeUsers = await User.countDocuments({ createdAt: { $lt: sixMonthsAgo }, role: 'candidate' });
 
   for (let i = 5; i >= 0; i--) {
-    const d = new Date();
-    d.setMonth(d.getMonth() - i);
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const monthName = monthNames[d.getMonth()];
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     
@@ -233,6 +253,10 @@ exports.getStats = async (req, res) => {
     severity: f.status,
   }));
 
+  // Everyone in the panel sees the dashboard, but only the parts their role covers.
+  const can = (permission) => hasPermission(req.admin.role, permission);
+  if (!can('view:payments')) charts.revenue = [];
+
   res.status(200).json({
     success: true,
     data: {
@@ -241,35 +265,33 @@ exports.getStats = async (req, res) => {
       freeUsers,
       interviewsToday,
       totalInterviews,
-      jobsCount,
+      completedSessions,
       applicationsCount,
-      totalRevenue,
+      totalRevenue: can('view:payments') ? totalRevenue : null,
       activeUsers,
       newUsersThisWeek: newUsers,
       platformAvgScore: scoreAgg[0]?.avgScore?.toFixed(1) ?? 0,
-      activities,
+      activities: can('view:users') ? activities : [],
       charts,
-      recentErrors,
+      recentErrors: can('view:logs') ? recentErrors : [],
     },
   });
 };
 
 // ─── GET /api/admin/users ──────────────────────────────────────────
 exports.getAllUsers = async (req, res) => {
-  const page    = parseInt(req.query.page)  || 1;
-  const limit   = parseInt(req.query.limit) || 20;
-  const skip    = (page - 1) * limit;
-  const search  = req.query.search || '';
-  const role    = req.query.role;
-  const status  = req.query.status;
-  const sortBy  = req.query.sortBy  || 'createdAt';
+  const { page, limit, skip } = getPagination(req.query, 20);
+  const search  = toStr(req.query.search).trim();
+  const role    = toStr(req.query.role);
+  const status  = toStr(req.query.status);
+  const sortBy  = USER_SORT_FIELDS.includes(req.query.sortBy) ? req.query.sortBy : 'createdAt';
   const sortDir = req.query.sortDir || 'desc';
 
   const filter = {};
   if (search) {
     filter.$or = [
-      { name:  { $regex: search, $options: 'i' } },
-      { email: { $regex: search, $options: 'i' } },
+      { name:  containsFilter(search) },
+      { email: containsFilter(search) },
     ];
   }
   if (role && role !== 'all') {
@@ -332,12 +354,19 @@ exports.getUserById = async (req, res, next) => {
 exports.updateUser = async (req, res, next) => {
   const { name, role, isActive, isBanned, isPremium, credits, creditsChange } = req.body;
 
-  // Prevent removing admin role from the super admin
   const target = await User.findById(req.params.id);
   if (!target) return next(new AppError('User not found.', 404));
-  // Prevent modifying the super admin's own role
-  if (target.email === ADMIN_EMAIL && role && role !== 'super_admin') {
-    return next(new AppError('Cannot change the role of the super admin.', 403));
+
+  const isSelf = target._id.equals(req.admin._id);
+  if (!isSelf && !canManage(req.admin, target)) {
+    return next(new AppError('You cannot modify this account.', 403));
+  }
+  // Nobody may change their own role or lock themselves out
+  if (isSelf && ((role !== undefined && role !== target.role) || isActive === false || isBanned === true)) {
+    return next(new AppError('You cannot change your own role or access.', 403));
+  }
+  if (role !== undefined && role !== target.role && req.admin.role !== 'super_admin') {
+    return next(new AppError('Only a super admin can change roles.', 403));
   }
 
   const allowedFields = {};
@@ -349,11 +378,19 @@ exports.updateUser = async (req, res, next) => {
   if (credits !== undefined) allowedFields.credits = credits;
 
   if (creditsChange !== undefined) {
-    allowedFields.$inc = { credits: creditsChange };
+    allowedFields.$inc = { credits: Number(creditsChange) || 0 };
+    delete allowedFields.credits; // MongoDB rejects setting and incrementing one field
   }
 
   const user = await User.findByIdAndUpdate(req.params.id, allowedFields, {
     new: true, runValidators: true,
+  });
+
+  const { $inc, ...changes } = allowedFields;
+  await audit(req, {
+    action: 'user_updated',
+    details: `${req.admin.email} updated ${target.email}.`,
+    metadata: { targetId: target._id, changes: { ...changes, ...($inc && { creditsChange: $inc.credits }) } },
   });
 
   res.status(200).json({ success: true, user });
@@ -371,18 +408,17 @@ exports.bulkUserAction = async (req, res, next) => {
     return next(new AppError('Invalid bulk action.', 400));
   }
 
-  // Prevent modifying the super admin in bulk actions
-  const safeUserIds = [];
-  const usersToInspect = await User.find({ _id: { $in: userIds } });
-  
-  usersToInspect.forEach(u => {
-    if (u.email !== ADMIN_EMAIL) {
-      safeUserIds.push(u._id);
-    }
-  });
+  // Same rule as the single delete endpoint
+  if (action === 'delete' && req.admin.role !== 'super_admin') {
+    return next(new AppError('Only a super admin can delete users.', 403));
+  }
+
+  const ids = userIds.filter((id) => typeof id === 'string').slice(0, 100);
+  const targets = await User.find({ _id: { $in: ids } });
+  const safeUserIds = targets.filter((u) => canManage(req.admin, u)).map((u) => u._id);
 
   if (safeUserIds.length === 0) {
-    return next(new AppError('No modifications allowed on the protected super admin account.', 403));
+    return next(new AppError('You cannot modify the selected accounts.', 403));
   }
 
   if (action === 'activate') {
@@ -394,14 +430,15 @@ exports.bulkUserAction = async (req, res, next) => {
   } else if (action === 'unban') {
     await User.updateMany({ _id: { $in: safeUserIds } }, { isBanned: false });
   } else if (action === 'delete') {
-    // Cascade delete user data for all targeted users
-    await Promise.all([
-      Interview.deleteMany({ userId: { $in: safeUserIds } }),
-      Session.deleteMany({ userId: { $in: safeUserIds } }),
-      Resume.deleteMany({ userId: { $in: safeUserIds } }),
-      User.deleteMany({ _id: { $in: safeUserIds } }),
-    ]);
+    await deleteUsersWithData(safeUserIds);
   }
+
+  await audit(req, {
+    action: `users_bulk_${action}`,
+    status: ['ban', 'delete'].includes(action) ? 'warning' : 'success',
+    details: `${req.admin.email} ran "${action}" on ${safeUserIds.length} users.`,
+    metadata: { targetIds: safeUserIds },
+  });
 
   res.status(200).json({
     success: true,
@@ -413,26 +450,23 @@ exports.bulkUserAction = async (req, res, next) => {
 exports.deleteUser = async (req, res, next) => {
   const user = await User.findById(req.params.id);
   if (!user) return next(new AppError('User not found.', 404));
-  if (user.email === ADMIN_EMAIL) {
-    return next(new AppError('Cannot delete the super admin account.', 403));
+  if (!canManage(req.admin, user)) {
+    return next(new AppError('You cannot delete this account.', 403));
   }
 
-  // Cascade delete all user data
-  await Promise.all([
-    Interview.deleteMany({ userId: user._id }),
-    Session.deleteMany({ userId: user._id }),
-    Resume.deleteMany({ userId: user._id }),
-    user.deleteOne(),
-  ]);
+  await deleteUsersWithData([user._id]);
+  await audit(req, {
+    action: 'user_deleted', status: 'warning',
+    details: `${req.admin.email} deleted ${user.email}.`,
+    metadata: { targetId: user._id },
+  });
 
   res.status(200).json({ success: true, message: 'User and all associated data deleted.' });
 };
 
 // ─── GET /api/admin/interviews ─────────────────────────────────────
 exports.getAllInterviews = async (req, res) => {
-  const page  = parseInt(req.query.page)  || 1;
-  const limit = parseInt(req.query.limit) || 20;
-  const skip  = (page - 1) * limit;
+  const { page, limit, skip } = getPagination(req.query, 20);
 
   const [interviews, total] = await Promise.all([
     Interview.find()
@@ -459,14 +493,14 @@ exports.deleteInterview = async (req, res, next) => {
     interview.deleteOne(),
   ]);
 
+  await audit(req, { action: 'interview_deleted', status: 'warning', details: `${req.admin.email} deleted interview "${interview.jobTitle}".`, metadata: { targetId: interview._id } });
+
   res.status(200).json({ success: true, message: 'Interview and its sessions deleted.' });
 };
 
 // ─── GET /api/admin/sessions ───────────────────────────────────────
 exports.getAllSessions = async (req, res) => {
-  const page  = parseInt(req.query.page)  || 1;
-  const limit = parseInt(req.query.limit) || 20;
-  const skip  = (page - 1) * limit;
+  const { page, limit, skip } = getPagination(req.query, 20);
 
   const [sessions, total] = await Promise.all([
     Session.find()
@@ -489,14 +523,14 @@ exports.deleteSession = async (req, res, next) => {
   const session = await Session.findByIdAndDelete(req.params.id);
   if (!session) return next(new AppError('Session not found.', 404));
 
+  await audit(req, { action: 'session_deleted', status: 'warning', details: `${req.admin.email} deleted a session.`, metadata: { targetId: session._id } });
+
   res.status(200).json({ success: true, message: 'Session deleted.' });
 };
 
 // ─── GET /api/admin/resumes ────────────────────────────────────────
 exports.getAllResumes = async (req, res) => {
-  const page  = parseInt(req.query.page)  || 1;
-  const limit = parseInt(req.query.limit) || 20;
-  const skip  = (page - 1) * limit;
+  const { page, limit, skip } = getPagination(req.query, 20);
 
   const [resumes, total] = await Promise.all([
     Resume.find()
@@ -517,6 +551,9 @@ exports.getAllResumes = async (req, res) => {
 exports.deleteResume = async (req, res, next) => {
   const resume = await Resume.findByIdAndDelete(req.params.id);
   if (!resume) return next(new AppError('Resume not found.', 404));
+
+  await deleteResumeFiles([resume]);
+  await audit(req, { action: 'resume_deleted', status: 'warning', details: `${req.admin.email} deleted resume "${resume.originalName}".`, metadata: { targetId: resume._id } });
 
   res.status(200).json({ success: true, message: 'Resume deleted.' });
 };

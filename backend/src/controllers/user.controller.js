@@ -15,8 +15,8 @@ exports.updateProfile = async (req, res, next) => {
   const { name, avatar } = req.body;
 
   const allowedFields = {};
-  if (name) allowedFields.name = name;
-  if (avatar) allowedFields.avatar = avatar;
+  if (typeof name === 'string' && name.trim()) allowedFields.name = name.trim();
+  if (typeof avatar === 'string' && /^https:\/\//i.test(avatar)) allowedFields.avatar = avatar;
 
   const user = await User.findByIdAndUpdate(req.user._id, allowedFields, {
     new: true,
@@ -30,9 +30,16 @@ exports.updateProfile = async (req, res, next) => {
 exports.changePassword = async (req, res, next) => {
   const { currentPassword, newPassword } = req.body;
 
+  if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
+    return next(new AppError('Current and new password are required.', 400));
+  }
+  if (newPassword.length < 8 || !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(newPassword)) {
+    return next(new AppError('New password needs at least 8 characters with uppercase, lowercase, and a number.', 400));
+  }
+
   const user = await User.findById(req.user._id).select('+password');
   if (!(await user.comparePassword(currentPassword))) {
-    return next(new AppError('Current password is incorrect.', 401));
+    return next(new AppError('Current password is incorrect.', 400));
   }
 
   user.password = newPassword;
@@ -65,7 +72,7 @@ exports.getDashboard = async (req, res) => {
     data: {
       totalSessions,
       completedSessions,
-      averageScore: scoreAgg[0]?.avgScore?.toFixed(1) ?? 0,
+      averageScore: Math.round((scoreAgg[0]?.avgScore ?? 0) * 10) / 10,
       bestScore: scoreAgg[0]?.maxScore ?? 0,
       recentSessions,
     },

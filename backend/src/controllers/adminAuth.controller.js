@@ -15,10 +15,9 @@ const jwt      = require('jsonwebtoken');
 const User     = require('../models/User.model');
 const AppError = require('../utils/AppError');
 const { generateAccessToken, generateRefreshToken } = require('../utils/jwt.utils');
-const { getRolePermissions } = require('../middleware/rbac');
+const { ADMIN_ROLES, getRolePermissions } = require('../middleware/rbac');
+const { audit } = require('../utils/audit');
 
-const ADMIN_EMAIL   = 'aftab@admin.com';
-const ADMIN_ROLES   = ['admin', 'super_admin', 'support', 'content_manager'];
 
 // ─── Shared: build admin token response ───────────────────────────
 const sendAdminTokenResponse = (user, statusCode, res) => {
@@ -46,7 +45,7 @@ const sendAdminTokenResponse = (user, statusCode, res) => {
 exports.adminLogin = async (req, res, next) => {
   const { email, password } = req.body;
 
-  if (!email || !password) {
+  if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
     return next(new AppError('Email and password are required.', 400));
   }
 
@@ -54,6 +53,10 @@ exports.adminLogin = async (req, res, next) => {
   const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
 
   if (!user || !(await user.comparePassword(password))) {
+    await audit(req, {
+      category: 'auth', action: 'admin_login_failed', status: 'failed',
+      userId: user?._id, details: 'Failed admin sign-in: wrong email or password.',
+    });
     return next(new AppError('Invalid email or password.', 401));
   }
 
@@ -70,13 +73,13 @@ exports.adminLogin = async (req, res, next) => {
     return next(new AppError('This admin account has been banned.', 403));
   }
 
-  // Self-heal: if the designated super admin email, always ensure super_admin role
-  if (user.email === ADMIN_EMAIL && user.role !== 'super_admin') {
-    user.role = 'super_admin';
-  }
-
   user.lastLogin = new Date();
   await user.save({ validateBeforeSave: false });
+
+  await audit(req, {
+    category: 'auth', action: 'admin_login_success',
+    userId: user._id, details: `${user.email} signed in to the admin panel.`,
+  });
 
   sendAdminTokenResponse(user, 200, res);
 };
@@ -98,7 +101,7 @@ exports.adminRefreshToken = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
-    const user    = await User.findById(decoded.id);
+    const user    = await User.findById(decoded.id).select('+passwordChangedAt');
 
     if (!user) {
       return next(new AppError('Admin account no longer exists.', 401));
@@ -114,6 +117,10 @@ exports.adminRefreshToken = async (req, res, next) => {
 
     if (user.isBanned) {
       return next(new AppError('Account has been banned.', 403));
+    }
+
+    if (user.changedPasswordAfter(decoded.iat)) {
+      return next(new AppError('Password recently changed. Please log in again.', 401));
     }
 
     const newAccessToken = generateAccessToken(user._id);

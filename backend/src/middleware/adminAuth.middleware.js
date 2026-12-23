@@ -6,10 +6,11 @@
  * protection layer, independent of regular user auth.
  *
  * Roles hierarchy:
- *   super_admin > admin > candidate
+ *   super_admin > admin > support / content_manager > candidate
+ *   What each role may do is decided per route by requirePermission (rbac.js).
  *
  * Middleware:
- *   protectAdmin     — verifies JWT, ensures role is admin or super_admin
+ *   protectAdmin     — verifies JWT, ensures the user holds a staff role
  *   requireSuperAdmin — further restricts to super_admin only
  */
 
@@ -17,7 +18,7 @@ const jwt     = require('jsonwebtoken');
 const User    = require('../models/User.model');
 const AppError = require('../utils/AppError');
 
-const ADMIN_ROLES = ['admin', 'super_admin'];
+const { ADMIN_ROLES } = require('./rbac');
 
 // ─── protectAdmin ─────────────────────────────────────────────────
 // Verifies the Bearer token and confirms the user holds an admin role.

@@ -14,7 +14,14 @@ const {
 const createValidation = [
   body('jobTitle').trim().notEmpty().withMessage('Job title is required'),
   body('jobDescription').trim().notEmpty().withMessage('Job description is required')
-    .isLength({ min: 50 }).withMessage('Job description must be at least 50 characters'),
+    .isLength({ min: 50 }).withMessage('Job description must be at least 50 characters')
+    .isLength({ max: 5000 }).withMessage('Job description cannot exceed 5000 characters'),
+  body('questionTypes')
+    .optional()
+    .isArray({ min: 1 }).withMessage('Select at least one question type'),
+  body('resumeId')
+    .optional({ values: 'null' })
+    .isMongoId().withMessage('Invalid resume'),
   body('experienceLevel')
     .optional()
     .isIn(['entry', 'mid', 'senior', 'lead', 'executive'])

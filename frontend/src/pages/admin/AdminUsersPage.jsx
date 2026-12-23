@@ -20,9 +20,17 @@ import {
 import {
   getAdminUsers, getAdminUser, updateAdminUser, deleteAdminUser, bulkAdminUsersAction
 } from '@/services/admin.service';
+import { useAdminAuth } from '@/context';
+import { downloadCSV } from '@/utils/csv';
 import toast from 'react-hot-toast';
 
-const ADMIN_EMAIL = 'aftab@admin.com';
+// Mirrors canManage() in the backend, which has the final say
+const canManage = (admin, user) => {
+  if (!admin || admin._id === user._id) return false;
+  if (admin.role === 'super_admin') return true;
+  if (admin.role === 'admin') return !['admin', 'super_admin'].includes(user.role);
+  return admin.role === 'support' && user.role === 'candidate';
+};
 
 // ─── Status Badge rendering ───────────────────────────────────────
 function StatusBadge({ isActive, isBanned }) {
@@ -194,6 +202,8 @@ function UserProfileDrawer({ userId, onClose, onUpdateSuccess }) {
 
 // ─── Edit Modal Component ─────────────────────────────────────────
 function EditUserModal({ user, onSave, onClose }) {
+  const { admin, isSuperAdmin } = useAdminAuth();
+  const isSelf = admin?._id === user._id;
   const [form, setForm] = useState({
     name: user.name,
     role: user.role,
@@ -208,8 +218,7 @@ function EditUserModal({ user, onSave, onClose }) {
     e.preventDefault();
     setSaving(true);
     try {
-      await onSave(user._id, form);
-      onClose();
+      if (await onSave(user._id, form)) onClose();
     } finally {
       setSaving(false);
     }
@@ -238,7 +247,7 @@ function EditUserModal({ user, onSave, onClose }) {
             className="form-select"
             value={form.role}
             onChange={(e) => setForm(p => ({ ...p, role: e.target.value }))}
-            disabled={user.email === ADMIN_EMAIL}
+            disabled={isSelf || !isSuperAdmin}
           >
             <option value="candidate">Candidate</option>
             <option value="support">Support</option>
@@ -284,7 +293,7 @@ function EditUserModal({ user, onSave, onClose }) {
               type="checkbox"
               checked={form.isActive}
               onChange={(e) => setForm(p => ({ ...p, isActive: e.target.checked }))}
-              disabled={user.email === ADMIN_EMAIL}
+              disabled={isSelf}
               className="w-4 h-4 bg-surface-card border-slate-600 rounded text-brand-600 focus:ring-brand-500"
             />
             <span className="text-slate-300 text-xs font-semibold">Account Active</span>
@@ -307,7 +316,7 @@ function EditUserModal({ user, onSave, onClose }) {
               type="checkbox"
               checked={form.isBanned}
               onChange={(e) => setForm(p => ({ ...p, isBanned: e.target.checked, isActive: e.target.checked ? false : p.isActive }))}
-              disabled={user.email === ADMIN_EMAIL}
+              disabled={isSelf}
               className="w-4 h-4 bg-surface-card border-slate-600 rounded text-brand-600 focus:ring-brand-500"
             />
             <span className="text-slate-300 text-xs font-semibold">Banned / Terminated Status</span>
@@ -328,6 +337,7 @@ function EditUserModal({ user, onSave, onClose }) {
 
 // ─── Main User Manager ────────────────────────────────────────────
 export default function AdminUsersPage() {
+  const { admin, isSuperAdmin } = useAdminAuth();
   const [data, setData]               = useState({ users: [], total: 0, pages: 1 });
   const [loading, setLoading]         = useState(true);
   const [page, setPage]               = useState(1);
@@ -380,8 +390,10 @@ export default function AdminUsersPage() {
       await updateAdminUser(id, payload);
       toast.success('Account modifications saved.');
       fetchUsers();
-    } catch {
-      toast.error('Error saving edits.');
+      return true;
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Error saving edits.');
+      return false;
     }
   };
 
@@ -391,14 +403,15 @@ export default function AdminUsersPage() {
       toast.success('Account permanently deleted.');
       setDeleteUserObj(null);
       fetchUsers();
-    } catch {
-      toast.error('Deletion failure.');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Deletion failure.');
     }
   };
 
   // Bulk operation triggers
   const handleBulkAction = async (action) => {
     if (selectedUserIds.length === 0) return;
+    if (action === 'delete' && !window.confirm(`Permanently delete ${selectedUserIds.length} users and all their data?`)) return;
     try {
       await bulkAdminUsersAction(action, selectedUserIds);
       toast.success(`Bulk operation: ${action} succeeded.`);
@@ -413,7 +426,7 @@ export default function AdminUsersPage() {
   // Checkbox handlers
   const handleSelectAll = (e) => {
     if (e.target.checked) {
-      const list = data.users.filter(u => u.email !== ADMIN_EMAIL).map(u => u._id);
+      const list = data.users.filter(u => canManage(admin, u)).map(u => u._id);
       setSelectedUserIds(list);
     } else {
       setSelectedUserIds([]);
@@ -455,15 +468,7 @@ export default function AdminUsersPage() {
       u.totalSessions ?? 0,
       u.lastLogin ? new Date(u.lastLogin).toLocaleDateString() : 'Never'
     ]);
-    const csvContent = "data:text/csv;charset=utf-8," 
-      + [headers.join(','), ...rows.map(e => e.map(val => `"${val}"`).join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `candidates_export_${new Date().toISOString().slice(0,10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCSV(`candidates_export_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
   };
 
   return (
@@ -554,11 +559,11 @@ export default function AdminUsersPage() {
                     <UserCheck size={12} className="text-blue-400" /> Unban Users
                   </button>
                 </div>
-                <div className="py-1 pt-1">
+                {isSuperAdmin && <div className="py-1 pt-1">
                   <button onClick={() => handleBulkAction('delete')} className="w-full text-left px-3 py-2 text-xs font-semibold text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg flex items-center gap-2">
                     <Trash2 size={12} /> Delete Users
                   </button>
-                </div>
+                </div>}
               </div>
             )}
           </div>
@@ -575,7 +580,7 @@ export default function AdminUsersPage() {
                 <th className="px-4 py-3 w-10 text-center">
                   <input
                     type="checkbox"
-                    checked={data.users.length > 0 && selectedUserIds.length === data.users.filter(u => u.email !== ADMIN_EMAIL).length}
+                    checked={selectedUserIds.length > 0 && data.users.filter(u => canManage(admin, u)).every(u => selectedUserIds.includes(u._id))}
                     onChange={handleSelectAll}
                     disabled={data.users.length === 0}
                     className="w-4 h-4 bg-surface-card border-slate-600 rounded text-brand-600 focus:ring-brand-500"
@@ -616,7 +621,7 @@ export default function AdminUsersPage() {
                 </tr>
               ) : (
                 data.users.map((u) => {
-                  const isSuperAdmin = u.email === ADMIN_EMAIL;
+                  const manageable = canManage(admin, u);
                   const isRowChecked = selectedUserIds.includes(u._id);
                   return (
                     <tr key={u._id} className={`hover:bg-white/3 transition-colors ${isRowChecked ? 'bg-brand-600/5' : ''}`}>
@@ -626,7 +631,7 @@ export default function AdminUsersPage() {
                           type="checkbox"
                           checked={isRowChecked}
                           onChange={() => handleSelectRow(u._id)}
-                          disabled={isSuperAdmin}
+                          disabled={!manageable}
                           className="w-4 h-4 bg-surface-card border-slate-600 rounded text-brand-600 focus:ring-brand-500 disabled:opacity-40"
                         />
                       </td>
@@ -678,13 +683,14 @@ export default function AdminUsersPage() {
                           <button
                             title="Edit profile details"
                             onClick={() => setEditUser(u)}
+                            hidden={!manageable && admin?._id !== u._id}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 transition-all"
                           >
                             <Edit3 size={14} />
                           </button>
 
                           {/* Delete profile */}
-                          {!isSuperAdmin && (
+                          {isSuperAdmin && manageable && (
                             <button
                               title="Delete user profile"
                               onClick={() => setDeleteUserObj(u)}

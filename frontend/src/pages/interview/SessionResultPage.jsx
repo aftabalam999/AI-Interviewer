@@ -21,6 +21,7 @@ export default function SessionResultPage() {
   useEffect(() => {
     sessionAPI.getById(id)
       .then(({ data }) => setSession(data.session))
+      .catch(() => setSession(null))
       .finally(() => setLoading(false));
   }, [id]);
 
@@ -78,7 +79,7 @@ export default function SessionResultPage() {
           <span className="text-3xl font-display font-bold" style={{ color: scoreColor }}>{score}%</span>
         </div>
         <h2 className="text-2xl font-display font-bold text-white mb-1">{scoreLabel}!</h2>
-        <p className="text-slate-400 mb-4">{session.interviewId?.jobTitle} • {session.answers.length} questions answered</p>
+        <p className="text-slate-400 mb-4">{session.interviewId?.jobTitle} • {session.answers.filter((a) => !a.skipped).length} of {session.answers.length} questions answered</p>
 
         {session.overallFeedback && (
           <p className="text-slate-300 text-sm bg-surface/60 rounded-xl p-4 max-w-2xl mx-auto leading-relaxed">
@@ -194,8 +195,8 @@ export default function SessionResultPage() {
         <div className="space-y-3">
           {session.answers.map((answer, i) => {
             const isExpanded = expandedAnswer === i;
-            const score = answer.aiScore ?? 0;
-            const color = score >= 7 ? 'text-emerald-400' : score >= 4 ? 'text-amber-400' : 'text-red-400';
+            const score = answer.aiScore;
+            const color = score === null ? 'text-slate-500' : score >= 7 ? 'text-emerald-400' : score >= 4 ? 'text-amber-400' : 'text-red-400';
 
             return (
               <div key={i} className="border border-surface-border rounded-xl overflow-hidden">
@@ -209,7 +210,7 @@ export default function SessionResultPage() {
                     {answer.skipped && <span className="badge-warning badge flex-shrink-0">Skipped</span>}
                   </div>
                   <div className="flex items-center gap-3 flex-shrink-0 ml-3">
-                    <span className={`text-sm font-bold ${color}`}>{score}/10</span>
+                    <span className={`text-sm font-bold ${color}`}>{score === null ? 'Not scored' : `${score}/10`}</span>
                     {isExpanded ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
                   </div>
                 </button>
