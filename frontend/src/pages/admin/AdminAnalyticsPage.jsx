@@ -2,7 +2,7 @@
  * pages/admin/AdminAnalyticsPage.jsx
  *
  * Full-scale AI Interviewer Platform Analytics Dashboard.
- * Visualizes user growth signups, monthly revenue generation,
+ * Visualizes user growth signups,
  * session performance ratings, and weekly candidate retention cohorts.
  * Includes time-range selectors and raw JSON compile exports actions.
  */
@@ -13,8 +13,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
 import {
-  BarChart2, Calendar, Download, Sparkles, TrendingUp,
-  Percent, Star, Activity, Loader2
+  Calendar, Download, TrendingUp, Percent, Star, Activity, Loader2
 } from 'lucide-react';
 import { getAdminAnalytics } from '@/services/admin.service';
 import toast from 'react-hot-toast';
@@ -70,7 +69,7 @@ export default function AdminAnalyticsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight">Platform Analytics</h1>
-          <p className="text-slate-400 text-sm mt-0.5">Track growth trends, mock session completions, conversation feedback scores, and monthly revenue flows</p>
+          <p className="text-slate-400 text-sm mt-0.5">Track growth trends, mock session completions, conversation feedback scores</p>
         </div>
 
         {/* Filters and Export tools */}
@@ -109,29 +108,17 @@ export default function AdminAnalyticsPage() {
         <div className="space-y-6">
 
           {/* ── Analytical Metrics Cards ───────────────────────── */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             
             {/* User Growth */}
             <div className="card p-5 bg-[#0f0f22]/30 border-white/[0.06] flex items-center justify-between">
               <div className="space-y-1">
                 <span className="text-slate-500 text-xs font-semibold">Candidates Registered</span>
                 <p className="text-2xl font-bold text-white mt-1 leading-none">{metrics.totalCandidates ?? 0}</p>
-                <p className="text-[10px] text-indigo-400">Premium: {metrics.premiumCandidates ?? 0}</p>
+                <p className="text-[10px] text-slate-500">All-time signups</p>
               </div>
               <div className="p-3 bg-indigo-500/10 rounded-2xl text-indigo-400">
                 <TrendingUp size={20} />
-              </div>
-            </div>
-
-            {/* Conversions rate */}
-            <div className="card p-5 bg-[#0f0f22]/30 border-white/[0.06] flex items-center justify-between">
-              <div className="space-y-1">
-                <span className="text-slate-500 text-xs font-semibold">Premium Conversion Rate</span>
-                <p className="text-2xl font-bold text-white mt-1 leading-none">{metrics.conversionRate ?? 0}%</p>
-                <p className="text-[10px] text-slate-500">Subscribers / Total ratio</p>
-              </div>
-              <div className="p-3 bg-emerald-500/10 rounded-2xl text-emerald-400">
-                <Percent size={20} />
               </div>
             </div>
 
@@ -189,26 +176,7 @@ export default function AdminAnalyticsPage() {
               </div>
             </div>
 
-            {/* Chart 2: Revenue Bar Chart */}
-            <div className="card p-5 bg-[#0f0f22]/30 border-white/[0.06] space-y-4">
-              <h3 className="text-white text-xs font-bold uppercase tracking-wider flex items-center gap-2">
-                <TrendingUp size={14} className="text-emerald-400" />
-                Platform Billing Income
-              </h3>
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={trends.revenue} margin={{ left: -20, top: 10, right: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
-                    <XAxis dataKey="date" stroke="#64748b" fontSize={10} />
-                    <YAxis stroke="#64748b" fontSize={10} unit="$" />
-                    <Tooltip formatter={(value) => [`$${value.toFixed(2)}`, 'Revenue']} contentStyle={{ backgroundColor: '#14142a', border: '1px solid rgba(255,255,255,0.1)', color: '#fff' }} />
-                    <Bar dataKey="amount" fill="#10b981" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            {/* Chart 3: Mock sessions runs Line Chart */}
+            {/* Chart 2: Mock sessions runs Line Chart */}
             <div className="card p-5 bg-[#0f0f22]/30 border-white/[0.06] space-y-4">
               <h3 className="text-white text-xs font-bold uppercase tracking-wider flex items-center gap-2">
                 <Activity size={14} className="text-teal-400" />
@@ -227,7 +195,7 @@ export default function AdminAnalyticsPage() {
               </div>
             </div>
 
-            {/* Chart 4: Weekly Retention Cohort Bar Chart */}
+            {/* Chart 3: Weekly Retention Cohort Bar Chart */}
             <div className="card p-5 bg-[#0f0f22]/30 border-white/[0.06] space-y-4 lg:col-span-2">
               <h3 className="text-white text-xs font-bold uppercase tracking-wider flex items-center gap-2">
                 <Percent size={14} className="text-violet-400" />

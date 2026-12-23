@@ -9,12 +9,6 @@
  * State managed here (not in child components) to keep layout logic centralized:
  *  - collapsed    — sidebar collapsed state (persisted in localStorage)
  *  - mobileOpen   — mobile drawer open state
- *  - darkMode     — dark/light mode toggle (persisted in localStorage)
- *
- * Dark mode implementation:
- *  Toggles the `admin-light` class on the layout root div.
- *  CSS variables can key off this class to switch themes in a later phase.
- *  Current implementation is dark-first — light mode softens backgrounds.
  */
 
 import { useState, useEffect } from 'react';
@@ -38,16 +32,11 @@ const getStored = (key, fallback) => {
 export default function AdminLayout() {
   const [collapsed,   setCollapsed]   = useState(() => getStored('admin-sidebar-collapsed', false));
   const [mobileOpen,  setMobileOpen]  = useState(false);
-  const [darkMode,    setDarkMode]    = useState(() => getStored('admin-dark-mode', true));
 
   // Persist preferences
   useEffect(() => {
     localStorage.setItem('admin-sidebar-collapsed', JSON.stringify(collapsed));
   }, [collapsed]);
-
-  useEffect(() => {
-    localStorage.setItem('admin-dark-mode', JSON.stringify(darkMode));
-  }, [darkMode]);
 
   // Close mobile drawer on resize to lg+
   useEffect(() => {
@@ -61,11 +50,7 @@ export default function AdminLayout() {
   const sidebarW = collapsed ? 'w-[70px]' : 'w-[240px]';
 
   return (
-    <div className={`flex h-screen overflow-hidden transition-colors duration-300 ${
-      darkMode
-        ? 'bg-[#080814] text-white'
-        : 'bg-slate-100 text-slate-900'
-    }`}>
+    <div className={`flex h-screen overflow-hidden transition-colors duration-300 bg-[#080814] text-white`}>
 
       {/* ── Desktop Sidebar ──────────────────────────────────── */}
       <aside
@@ -73,15 +58,12 @@ export default function AdminLayout() {
           hidden lg:flex flex-col flex-shrink-0
           ${sidebarW}
           transition-all duration-300 ease-in-out
-          ${darkMode
-            ? 'bg-[#0c0c1d] border-r border-white/[0.07]'
-            : 'bg-white border-r border-slate-200'
-          }
+          bg-[#0c0c1d] border-r border-white/[0.07]
           relative
         `}
       >
         {/* Sidebar content */}
-        <div className={darkMode ? '' : 'admin-light'}>
+        <div className="flex-1 min-h-0">
           <AdminSidebar collapsed={collapsed} onNavClick={() => {}} />
         </div>
 
@@ -92,10 +74,7 @@ export default function AdminLayout() {
             absolute -right-3 top-20 z-10
             w-6 h-6 rounded-full flex items-center justify-center
             text-slate-400 hover:text-white transition-all duration-200
-            ${darkMode
-              ? 'bg-[#1a1a35] border border-white/10 hover:border-white/20'
-              : 'bg-white border border-slate-200 shadow-sm hover:shadow-md'
-            }
+            bg-[#1a1a35] border border-white/10 hover:border-white/20
           `}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           title={collapsed ? 'Expand' : 'Collapse'}
@@ -119,14 +98,12 @@ export default function AdminLayout() {
         {/* Topbar */}
         <AdminTopbar
           onMenuClick={() => setMobileOpen(true)}
-          darkMode={darkMode}
-          onDarkToggle={() => setDarkMode(!darkMode)}
         />
 
         {/* Page content — scrollable */}
         <main className={`
           flex-1 overflow-y-auto
-          ${darkMode ? 'bg-[#080814]' : 'bg-slate-50'}
+          bg-[#080814]
         `}>
           <div className="p-4 lg:p-6 max-w-[1600px] mx-auto">
             <Outlet />

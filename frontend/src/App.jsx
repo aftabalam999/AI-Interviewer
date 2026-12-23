@@ -45,11 +45,7 @@ const AdminUsersPage       = lazy(() => import('@/pages/admin/AdminUsersPage'));
 const AdminInterviewsPage  = lazy(() => import('@/pages/admin/AdminInterviewsPage'));
 const AdminSessionsPage    = lazy(() => import('@/pages/admin/AdminSessionsPage'));
 const AdminResumesPage     = lazy(() => import('@/pages/admin/AdminResumesPage'));
-const AdminAtsPage         = lazy(() => import('@/pages/admin/AdminAtsPage'));
-const AdminSubscriptionPage = lazy(() => import('@/pages/admin/AdminSubscriptionPage'));
-const AdminPaymentsPage    = lazy(() => import('@/pages/admin/AdminPaymentsPage'));
 const AdminAnalyticsPage   = lazy(() => import('@/pages/admin/AdminAnalyticsPage'));
-const AdminSettingsPage    = lazy(() => import('@/pages/admin/AdminSettingsPage'));
 const AdminPromptsPage     = lazy(() => import('@/pages/admin/AdminPromptsPage'));
 const AdminLogsPage        = lazy(() => import('@/pages/admin/AdminLogsPage'));
 
@@ -154,14 +150,10 @@ export default function App() {
       >
         <Route path="/admin"             element={<AdminDashboardPage />} />
         <Route path="/admin/users"       element={<AdminPermissionRoute permission="view:users"><AdminUsersPage /></AdminPermissionRoute>} />
-        <Route path="/admin/interviews"  element={<AdminPermissionRoute permission="view:templates"><AdminInterviewsPage /></AdminPermissionRoute>} />
+        <Route path="/admin/interviews"  element={<AdminPermissionRoute permission="view:users"><AdminInterviewsPage /></AdminPermissionRoute>} />
         <Route path="/admin/resumes"     element={<AdminPermissionRoute permission="view:users"><AdminResumesPage /></AdminPermissionRoute>} />
         <Route path="/admin/sessions"    element={<AdminPermissionRoute permission="view:users"><AdminSessionsPage /></AdminPermissionRoute>} />
-        <Route path="/admin/ats"         element={<AdminAtsPage />} />
-        <Route path="/admin/subscription" element={<AdminPermissionRoute permission="view:settings"><AdminSubscriptionPage /></AdminPermissionRoute>} />
-        <Route path="/admin/payments"     element={<AdminPermissionRoute permission="view:payments"><AdminPaymentsPage /></AdminPermissionRoute>} />
         <Route path="/admin/analytics"    element={<AdminPermissionRoute permission="view:analytics"><AdminAnalyticsPage /></AdminPermissionRoute>} />
-        <Route path="/admin/settings"     element={<AdminPermissionRoute permission="view:settings"><AdminSettingsPage /></AdminPermissionRoute>} />
         <Route path="/admin/prompts"      element={<AdminPermissionRoute permission="view:prompts"><AdminPromptsPage /></AdminPermissionRoute>} />
         <Route path="/admin/logs"         element={<AdminPermissionRoute permission="view:logs"><AdminLogsPage /></AdminPermissionRoute>} />
       </Route>

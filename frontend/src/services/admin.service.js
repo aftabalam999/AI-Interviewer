@@ -49,22 +49,6 @@ export const getAdminResumes = (params) =>
 export const deleteAdminResume = (id) =>
   adminApi.delete(`/admin/resumes/${id}`).then((r) => r.data);
 
-// ── Templates ──────────────────────────────────────────────────────
-export const getAdminTemplates = (params) =>
-  adminApi.get('/admin/templates', { params }).then((r) => r.data.data);
-
-export const getAdminTemplate = (id) =>
-  adminApi.get(`/admin/templates/${id}`).then((r) => r.data.template);
-
-export const createAdminTemplate = (payload) =>
-  adminApi.post('/admin/templates', payload).then((r) => r.data);
-
-export const updateAdminTemplate = (id, payload) =>
-  adminApi.patch(`/admin/templates/${id}`, payload).then((r) => r.data.template);
-
-export const deleteAdminTemplate = (id) =>
-  adminApi.delete(`/admin/templates/${id}`).then((r) => r.data);
-
 // ── Prompts ────────────────────────────────────────────────────────
 export const getAdminPrompts = () =>
   adminApi.get('/admin/prompts').then((r) => r.data.data);
@@ -77,45 +61,6 @@ export const updateAdminPrompt = (id, payload) =>
 
 export const restoreAdminPromptVersion = (id, targetVersion) =>
   adminApi.post(`/admin/prompts/${id}/restore`, { targetVersion }).then((r) => r.data);
-
-// ── Plans ──────────────────────────────────────────────────────────
-export const getAdminPlans = (params) =>
-  adminApi.get('/admin/plans', { params }).then((r) => r.data.data);
-
-export const getAdminPlanStats = () =>
-  adminApi.get('/admin/plans/stats').then((r) => r.data.data);
-
-export const getAdminPlan = (id) =>
-  adminApi.get(`/admin/plans/${id}`).then((r) => r.data.plan);
-
-export const createAdminPlan = (payload) =>
-  adminApi.post('/admin/plans', payload).then((r) => r.data);
-
-export const updateAdminPlan = (id, payload) =>
-  adminApi.patch(`/admin/plans/${id}`, payload).then((r) => r.data.plan);
-
-export const deleteAdminPlan = (id) =>
-  adminApi.delete(`/admin/plans/${id}`).then((r) => r.data);
-
-// ── Payments ───────────────────────────────────────────────────────
-export const getAdminTransactions = (params) =>
-  adminApi.get('/admin/payments/transactions', { params }).then((r) => r.data.data);
-
-export const getAdminPaymentStats = () =>
-  adminApi.get('/admin/payments/stats').then((r) => r.data.data);
-
-export const refundAdminTransaction = (id, reason) =>
-  adminApi.post(`/admin/payments/transactions/${id}/refund`, { reason }).then((r) => r.data);
-
-export const getAdminWebhookLogs = (params) =>
-  adminApi.get('/admin/payments/webhooks', { params }).then((r) => r.data.data);
-
-// ── Settings ───────────────────────────────────────────────────────
-export const getAdminSettings = () =>
-  adminApi.get('/admin/settings').then((r) => r.data.settings);
-
-export const saveAdminSettings = (payload) =>
-  adminApi.patch('/admin/settings', payload).then((r) => r.data.settings);
 
 // ── Analytics ──────────────────────────────────────────────────────
 export const getAdminAnalytics = (params) =>

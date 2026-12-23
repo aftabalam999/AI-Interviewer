@@ -2,13 +2,12 @@
  * controllers/adminAnalytics.controller.js
  *
  * Implements Platform-wide Analytics Aggregations.
- * Evaluates candidates signup growth, transaction conversions, mock interview durations,
+ * Evaluates candidates signup growth, mock interview durations,
  * completion scores, and active cohort retention rates.
  */
 
 const User        = require('../models/User.model');
 const Session     = require('../models/Session.model');
-const Transaction = require('../models/Transaction.model');
 
 // Helper to stagger date intervals
 const getStartDateFromRange = (range) => {
@@ -67,15 +66,13 @@ exports.getAnalytics = async (req, res) => {
   const start = getStartDateFromRange(range);
 
   // 1. General Cohorts Counts
-  const [totalCandidates, premiumCandidates, activeSessionsCount, completedSessionsCount] = await Promise.all([
+  const [totalCandidates, activeSessionsCount, completedSessionsCount] = await Promise.all([
     User.countDocuments({ role: 'candidate' }),
-    User.countDocuments({ role: 'candidate', isPremium: true }),
     Session.countDocuments(),
     Session.countDocuments({ status: 'completed' }),
   ]);
 
   // Calculations
-  const conversionRate = totalCandidates > 0 ? parseFloat(((premiumCandidates / totalCandidates) * 100).toFixed(2)) : 0;
   const completionRate = activeSessionsCount > 0 ? parseFloat(((completedSessionsCount / activeSessionsCount) * 100).toFixed(2)) : 0;
 
   // Average Mock Score
@@ -97,19 +94,7 @@ exports.getAnalytics = async (req, res) => {
     { $sort: { _id: 1 } }
   ]);
 
-  // 3. Subscription Revenue Trend (Daily sum)
-  const revenueTrend = await Transaction.aggregate([
-    { $match: { createdAt: { $gte: start }, status: 'success' } },
-    {
-      $group: {
-        _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
-        amount: { $sum: '$amount' },
-      }
-    },
-    { $sort: { _id: 1 } }
-  ]);
-
-  // 4. Interviews Sessions Trend (Daily runs)
+  // 3. Interviews Sessions Trend (Daily runs)
   const sessionsTrend = await Session.aggregate([
     { $match: { createdAt: { $gte: start } } },
     {
@@ -143,7 +128,6 @@ exports.getAnalytics = async (req, res) => {
   };
 
   const formattedUsersTrend     = fillMissingDates(registrationsTrend, 'count');
-  const formattedRevenueTrend   = fillMissingDates(revenueTrend, 'amount');
   const formattedSessionsTrend  = fillMissingDates(sessionsTrend, 'count');
 
   const retentionCohort = await getRetention();
@@ -153,8 +137,6 @@ exports.getAnalytics = async (req, res) => {
     data: {
       metrics: {
         totalCandidates,
-        premiumCandidates,
-        conversionRate,
         activeSessionsCount,
         completedSessionsCount,
         completionRate,
@@ -162,7 +144,6 @@ exports.getAnalytics = async (req, res) => {
       },
       trends: {
         users: formattedUsersTrend,
-        revenue: formattedRevenueTrend,
         sessions: formattedSessionsTrend,
       },
       retention: retentionCohort,

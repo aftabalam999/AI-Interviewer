@@ -4,8 +4,7 @@
  * Full-scale admin user management system.
  * Features:
  *  - Dynamic searching, filtering, and backend sorting.
- *  - Premium toggle, Ban / Suspend actions.
- *  - Credit allocation & removal adjustments.
+ *  - Ban / Suspend actions.
  *  - Interactive slide-out Profile Drawer for user sessions and resume history.
  *  - Selection mechanics for bulk operations (Activate, Deactivate, Ban, Unban, Delete).
  *  - CSV export of table queries.
@@ -13,9 +12,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  Search, Shield, UserX, UserCheck, Trash2, ChevronLeft, ChevronRight,
-  Edit3, Check, X, CreditCard, Star, Activity, Download, Plus, Minus,
-  ExternalLink, Eye, MoreHorizontal, Ban, AlertOctagon, HelpCircle, FileText, ArrowUpDown
+  Search, UserX, UserCheck, Trash2, ChevronLeft, ChevronRight, Edit3, X, Download, ExternalLink, Eye, MoreHorizontal, Ban, AlertOctagon, FileText, ArrowUpDown
 } from 'lucide-react';
 import {
   getAdminUsers, getAdminUser, updateAdminUser, deleteAdminUser, bulkAdminUsersAction
@@ -52,9 +49,6 @@ function RoleBadge({ role }) {
   }
   if (role === 'support') {
     return <span className="badge bg-teal-600/20 text-teal-300 border border-teal-500/30">Support</span>;
-  }
-  if (role === 'content_manager') {
-    return <span className="badge bg-indigo-600/20 text-indigo-300 border border-indigo-500/30">Content Manager</span>;
   }
   return <span className="badge bg-blue-600/20 text-blue-300 border border-blue-500/30">Candidate</span>;
 }
@@ -120,21 +114,12 @@ function UserProfileDrawer({ userId, onClose, onUpdateSuccess }) {
             <div className="flex gap-1.5 items-center flex-wrap">
               <RoleBadge role={user?.role} />
               <StatusBadge isActive={user?.isActive} isBanned={user?.isBanned} />
-              {user?.isPremium && (
-                <span className="badge bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1">
-                  <Star size={10} className="fill-amber-300" /> Premium
-                </span>
-              )}
             </div>
           </div>
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-3 gap-3">
-          <div className="p-3 bg-white/[0.01] border border-white/[0.05] rounded-xl text-center">
-            <p className="text-lg font-bold text-white">{user?.credits ?? 0}</p>
-            <p className="text-slate-500 text-[10px] uppercase font-semibold">Credits</p>
-          </div>
+        <div className="grid grid-cols-2 gap-3">
           <div className="p-3 bg-white/[0.01] border border-white/[0.05] rounded-xl text-center">
             <p className="text-lg font-bold text-white">{interviewCount ?? 0}</p>
             <p className="text-slate-500 text-[10px] uppercase font-semibold">Interviews</p>
@@ -208,9 +193,7 @@ function EditUserModal({ user, onSave, onClose }) {
     name: user.name,
     role: user.role,
     isActive: user.isActive,
-    isBanned: user.isBanned,
-    isPremium: user.isPremium,
-    credits: user.credits ?? 10
+    isBanned: user.isBanned
   });
   const [saving, setSaving] = useState(false);
 
@@ -251,38 +234,9 @@ function EditUserModal({ user, onSave, onClose }) {
           >
             <option value="candidate">Candidate</option>
             <option value="support">Support</option>
-            <option value="content_manager">Content Manager</option>
             <option value="admin">Admin</option>
             <option value="super_admin">Super Admin</option>
           </select>
-        </div>
-
-        {/* Credits Control */}
-        <div>
-          <label className="form-label">Credits Count</label>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setForm(p => ({ ...p, credits: Math.max(0, p.credits - 1) }))}
-              className="p-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300"
-            >
-              <Minus size={14} />
-            </button>
-            <input
-              type="number"
-              className="form-input text-center"
-              value={form.credits}
-              onChange={(e) => setForm(p => ({ ...p, credits: parseInt(e.target.value) || 0 }))}
-              min="0"
-            />
-            <button
-              type="button"
-              onClick={() => setForm(p => ({ ...p, credits: p.credits + 1 }))}
-              className="p-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300"
-            >
-              <Plus size={14} />
-            </button>
-          </div>
         </div>
 
         {/* Status flags */}
@@ -297,17 +251,6 @@ function EditUserModal({ user, onSave, onClose }) {
               className="w-4 h-4 bg-surface-card border-slate-600 rounded text-brand-600 focus:ring-brand-500"
             />
             <span className="text-slate-300 text-xs font-semibold">Account Active</span>
-          </label>
-
-          {/* Premium flag */}
-          <label className="flex items-center gap-2.5 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={form.isPremium}
-              onChange={(e) => setForm(p => ({ ...p, isPremium: e.target.checked }))}
-              className="w-4 h-4 bg-surface-card border-slate-600 rounded text-brand-600 focus:ring-brand-500"
-            />
-            <span className="text-slate-300 text-xs font-semibold">Premium Membership</span>
           </label>
 
           {/* Banned flag */}
@@ -456,15 +399,13 @@ export default function AdminUsersPage() {
       toast.error("No data available to export.");
       return;
     }
-    const headers = ['ID', 'Name', 'Email', 'Role', 'Status', 'Premium', 'Credits', 'Sessions', 'Last Login'];
+    const headers = ['ID', 'Name', 'Email', 'Role', 'Status', 'Sessions', 'Last Login'];
     const rows = data.users.map(u => [
       u._id,
       u.name,
       u.email,
       u.role,
       u.isBanned ? 'Banned' : (u.isActive ? 'Active' : 'Inactive'),
-      u.isPremium ? 'Yes' : 'No',
-      u.credits ?? 10,
       u.totalSessions ?? 0,
       u.lastLogin ? new Date(u.lastLogin).toLocaleDateString() : 'Never'
     ]);
@@ -486,7 +427,7 @@ export default function AdminUsersPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight">User Management</h1>
-          <p className="text-slate-400 text-sm mt-0.5">Manage user authorization roles, ban lists, credit counts, and activity metrics</p>
+          <p className="text-slate-400 text-sm mt-0.5">Manage user authorization roles, ban lists, and activity metrics</p>
         </div>
         
         {/* Export CSV button */}
@@ -517,7 +458,6 @@ export default function AdminUsersPage() {
           <option value="all">All Roles</option>
           <option value="candidate">Candidate</option>
           <option value="support">Support</option>
-          <option value="content_manager">Content Manager</option>
           <option value="admin">Admin</option>
           <option value="super_admin">Super Admin</option>
         </select>
@@ -527,7 +467,6 @@ export default function AdminUsersPage() {
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
           <option value="banned">Banned</option>
-          <option value="premium">Premium</option>
         </select>
 
         {/* Bulk Actions Dropdown */}
@@ -591,9 +530,6 @@ export default function AdminUsersPage() {
                 </th>
                 <th className="text-left text-slate-400 font-medium px-4 py-3">Role</th>
                 <th className="text-left text-slate-400 font-medium px-4 py-3">Status</th>
-                <th className="text-left text-slate-400 font-medium px-4 py-3 cursor-pointer select-none hover:text-white" onClick={() => handleSort('credits')}>
-                  <span className="flex items-center gap-1.5">Credits <ArrowUpDown size={12} /></span>
-                </th>
                 <th className="text-left text-slate-400 font-medium px-4 py-3 cursor-pointer select-none hover:text-white" onClick={() => handleSort('totalSessions')}>
                   <span className="flex items-center gap-1.5">Sessions <ArrowUpDown size={12} /></span>
                 </th>
@@ -617,7 +553,7 @@ export default function AdminUsersPage() {
                 ))
               ) : data.users.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center text-slate-500 py-10">No users found matching query filters.</td>
+                  <td colSpan={7} className="text-center text-slate-500 py-10">No users found matching query filters.</td>
                 </tr>
               ) : (
                 data.users.map((u) => {
@@ -645,9 +581,6 @@ export default function AdminUsersPage() {
                           <div className="min-w-0">
                             <p className="text-white font-medium leading-tight flex items-center gap-1.5">
                               {u.name}
-                              {u.isPremium && (
-                                <Star size={11} className="text-amber-400 fill-amber-400" title="Premium Subscriber" />
-                              )}
                             </p>
                             <p className="text-slate-500 text-xs truncate">{u.email}</p>
                           </div>
@@ -658,8 +591,7 @@ export default function AdminUsersPage() {
                       <td className="px-4 py-3"><RoleBadge role={u.role} /></td>
                       <td className="px-4 py-3"><StatusBadge isActive={u.isActive} isBanned={u.isBanned} /></td>
                       
-                      {/* Credits & sessions count */}
-                      <td className="px-4 py-3 font-semibold text-slate-200">{u.credits ?? 10}</td>
+                      {/* Sessions count */}
                       <td className="px-4 py-3 text-slate-300">{u.totalSessions ?? 0}</td>
                       
                       {/* Last Login date */}
@@ -747,7 +679,7 @@ export default function AdminUsersPage() {
             </h3>
             <p className="text-slate-400 text-xs leading-relaxed mb-5">
               Are you sure you want to permanently delete candidate <span className="text-white font-semibold">{deleteUserObj.name}</span>? 
-              This will cascade delete all their interview templates, session records, and uploaded resume files.
+              This will cascade delete all their interviews, session records, and uploaded resume files.
             </p>
             <div className="flex gap-3">
               <button

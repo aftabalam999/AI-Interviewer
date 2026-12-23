@@ -12,18 +12,12 @@ const ROLE_PERMISSIONS = {
   super_admin: ['*'], // wildcard access
   admin: [
     'view:users', 'update:users',
-    'view:templates', 'create:templates', 'update:templates', 'delete:templates',
-    'view:payments',
     'view:prompts', 'update:prompts',
-    'view:logs', 'view:analytics', 'view:settings', 'update:settings',
+    'view:logs', 'view:analytics',
     'delete:content',
-  ],
-  content_manager: [
-    'view:templates', 'create:templates', 'update:templates', 'delete:templates',
   ],
   support: [
     'view:users', 'update:users',
-    'view:payments', 'refund:payments',
     'view:logs',
   ],
 };

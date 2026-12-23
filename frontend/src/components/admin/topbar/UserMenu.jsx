@@ -4,7 +4,6 @@
  * Admin user menu dropdown triggered by clicking the avatar.
  * Features:
  *  - Shows admin name, email, role badge
- *  - Quick links: Profile, Settings
  *  - Logout with spinner
  *  - Closes on outside click
  *
@@ -13,7 +12,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Crown, Settings, LogOut, ChevronDown, Shield, User } from 'lucide-react';
+import { Crown, LogOut, ChevronDown, Shield } from 'lucide-react';
 import { useAdminAuth } from '@/context';
 
 export default function UserMenu() {
@@ -22,7 +21,7 @@ export default function UserMenu() {
   const dropdownRef             = useRef(null);
   const navigate                = useNavigate();
 
-  const { admin, isSuperAdmin, adminRole, adminLogout } = useAdminAuth();
+  const { admin, isSuperAdmin, adminLogout } = useAdminAuth();
 
   // Close on outside click
   useEffect(() => {
@@ -117,17 +116,7 @@ export default function UserMenu() {
 
           {/* Menu items */}
           <div className="p-1.5">
-            <button
-              onClick={() => { navigate('/admin/settings'); setOpen(false); }}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl
-                         text-slate-400 hover:text-white hover:bg-white/5
-                         text-sm transition-all duration-150"
-            >
-              <Settings size={15} />
-              Settings
-            </button>
-
-            <div className="border-t border-white/8 mt-1 pt-1">
+            <div>
               <button
                 onClick={handleLogout}
                 disabled={loggingOut}

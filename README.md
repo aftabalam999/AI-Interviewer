@@ -20,7 +20,7 @@ An AI-powered mock interview platform that turns a resume and job description in
 
 AI Interviewer is a full-stack application for candidates who want to prepare for interviews with realistic, AI-guided practice. Candidates can upload resumes, create role-specific interviews, answer generated questions, receive per-answer evaluation, and review their performance over time.
 
-The project also includes a separate administrator console for managing users, interview data, resumes, prompts, templates, subscription plans, payments, analytics, platform settings, and audit logs.
+The project also includes a separate administrator console for managing users, interview data, resumes, sessions, AI prompts, analytics, and audit logs.
 
 ## What it can do
 
@@ -44,13 +44,8 @@ The project also includes a separate administrator console for managing users, i
 - Dashboard statistics
 - User management and bulk user actions
 - Interview, session, and resume administration
-- Interview template management
 - System prompt editing and version restoration
-- Subscription plan management
-- Transaction, refund, and webhook-log views
-- Platform settings
 - Analytics and audit logs
-- Admin ATS screen and operational views
 
 ## How the AI pipeline works
 
@@ -271,11 +266,7 @@ Admin routes are prefixed with `/api/admin` and use separate admin authenticatio
 - `/admin/interviews`
 - `/admin/sessions`
 - `/admin/resumes`
-- `/admin/templates`
 - `/admin/prompts`
-- `/admin/plans`
-- `/admin/payments`
-- `/admin/settings`
 - `/admin/analytics/stats`
 - `/admin/logs`
 
@@ -289,7 +280,7 @@ Individual write and destructive operations are protected by admin permissions; 
 
 ### Admin routes
 
-`/admin/login`, `/admin`, `/admin/users`, `/admin/interviews`, `/admin/resumes`, `/admin/sessions`, `/admin/ats`, `/admin/subscription`, `/admin/payments`, `/admin/analytics`, `/admin/settings`, `/admin/prompts`, `/admin/logs`
+`/admin/login`, `/admin`, `/admin/users`, `/admin/interviews`, `/admin/resumes`, `/admin/sessions`, `/admin/analytics`, `/admin/prompts`, `/admin/logs`
 
 ## Available scripts
 
@@ -311,7 +302,7 @@ Individual write and destructive operations are protected by admin permissions; 
 | `npm start` | Start production server |
 | `npm run build` | Backend no-op build check |
 | `npm test` | Run Jest |
-| `npm run clean:mock` | List fake payments and logs left by older versions (`-- --delete` removes them) |
+| `npm run clean:mock` | List fake audit logs left by older versions (`-- --delete` removes them) |
 
 ### Frontend
 
@@ -338,8 +329,6 @@ Set the repository variables `PROD_API_URL` and `PROD_WEB_URL` if the production
 - RAG embeddings are held in memory and are not persisted to a vector database.
 - If embedding generation is unavailable, the RAG service can fall back to raw resume/job-description context.
 - The chunk-preview route is only available outside production.
-- No payment processor is connected. A refund in the admin panel only updates the record; it does not move money.
-- Platform settings, interview templates, credits, and the ATS screen are stored or shown in the admin panel but do not affect interviews yet.
 - Admins and other staff can only sign in with Google. Changing `ADMIN_EMAIL` does not demote the previous super admin; do that on the Users page.
 
 ## Security

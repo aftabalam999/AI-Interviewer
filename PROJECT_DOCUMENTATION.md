@@ -190,7 +190,7 @@ GET /api/health
 | `/api/resumes` | Upload, parse, list, delete, default selection, and chunk preview |
 | `/api/interviews` | Interview creation, question generation, retrieval, listing, and deletion |
 | `/api/sessions` | Start sessions, save answers, complete sessions, and retrieve results |
-| `/api/admin` | Admin authentication, CRUD screens, analytics, settings, logs, prompts, and operations |
+| `/api/admin` | Admin authentication, CRUD screens, analytics, logs, and prompts |
 
 Routes delegate to controllers. Controllers handle request and response concerns, while services contain AI, retrieval, and other business logic.
 
@@ -208,7 +208,7 @@ Contains MongoDB, Cloudinary, Groq, and Winston logger configuration. These modu
 
 #### `controllers/`
 
-Contains request handlers for authentication, users, resumes, interviews, sessions, and the full admin area. Admin controllers cover analytics, authentication, logs, payments, plans, prompts, settings, and templates.
+Contains request handlers for authentication, users, resumes, interviews, sessions, and the full admin area. Admin controllers cover analytics, authentication, logs, and prompts.
 
 #### `middleware/`
 
@@ -218,12 +218,11 @@ Contains user and admin authentication, role-based access control, request valid
 
 The main Mongoose models are:
 
-- `User`: identity, credentials, roles, credits, premium state, and usage counters.
+- `User`: identity, credentials, roles, and usage counters.
 - `Resume`: Cloudinary metadata, extracted text, parsed resume data, and ownership.
 - `Interview`: job details, configuration, generated question subdocuments, and status.
 - `Session`: submitted answers, answer scores, completion state, and final report.
-- `InterviewTemplate`, `Plan`, `Transaction`, and `WebhookLog`: product and billing-related data.
-- `AuditLog`, `SystemPrompt`, and `SystemSetting`: administrative and operational data.
+- `AuditLog`, and `SystemPrompt`: administrative and operational data.
 
 #### `services/`
 
@@ -264,7 +263,7 @@ The important backend files are `resume.controller.js`, `interview.controller.js
 - `/resumes`
 - `/profile`
 
-Admin routes include `/admin/login`, `/admin`, `/admin/users`, `/admin/interviews`, `/admin/sessions`, `/admin/resumes`, `/admin/ats`, `/admin/subscription`, `/admin/payments`, `/admin/analytics`, `/admin/settings`, `/admin/prompts`, and `/admin/logs`.
+Admin routes include `/admin/login`, `/admin`, `/admin/users`, `/admin/interviews`, `/admin/sessions`, `/admin/resumes`, `/admin/analytics`, `/admin/prompts`, and `/admin/logs`.
 
 The main layouts are:
 
@@ -318,8 +317,6 @@ The current RAG implementation uses OpenAI `text-embedding-3-small`, cosine simi
 The existing README and older backend notes describe parts of an earlier design. The current source should be treated as authoritative where they differ.
 
 - The RAG vector store is currently in memory, not a persisted vector database.
-- The admin payment area contains Stripe-oriented UI concepts, but no clear Stripe dependency or complete Stripe integration is present in the backend.
-- The admin ATS screen is currently a placeholder.
 - `frontend/src/context/AuthContext.jsx` overlaps with the Zustand auth flow but is not mounted by the current application bootstrap.
 
 ## 13. Useful Files to Read First

@@ -2,15 +2,14 @@
  * pages/admin/AdminLogsPage.jsx
  *
  * System Logs & Auditing Trail Dashboard.
- * Filters logs by category (Auth, Admin, AI, Payments, Email),
+ * Filters logs by category (Auth, Admin),
  * provides inline search, paginates results, and exports logs to CSV.
  * Clicking a row inspects its detailed metadata payload.
  */
 
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Terminal, Search, Filter, Download, ChevronLeft, ChevronRight,
-  Eye, CheckCircle, AlertTriangle, XCircle, Info, RefreshCw
+  Search, Download, ChevronLeft, ChevronRight, Eye, CheckCircle, AlertTriangle, XCircle, Info
 } from 'lucide-react';
 import { getAdminLogs } from '@/services/admin.service';
 import { downloadCSV } from '@/utils/csv';
@@ -109,7 +108,7 @@ export default function AdminLogsPage() {
       {/* ── Header ───────────────────────────────────────────── */}
       <div>
         <h1 className="text-2xl font-bold text-white tracking-tight">System Logs Audits</h1>
-        <p className="text-slate-400 text-sm mt-0.5">Audit real-time pipeline operations, secure access, transaction requests, and email dispatches</p>
+        <p className="text-slate-400 text-sm mt-0.5">Admin sign-ins and every change made in this panel</p>
       </div>
 
       {/* ── Filtering Toolbar ────────────────────────────────── */}
@@ -139,9 +138,6 @@ export default function AdminLogsPage() {
             <option value="all">Category: All Logs</option>
             <option value="auth">Auth & Signins</option>
             <option value="admin">Admin Actions</option>
-            <option value="ai">AI Groq Engines</option>
-            <option value="payment">Webhook Payments</option>
-            <option value="email">Email Dispatches</option>
           </select>
 
           {/* Status Filter */}
