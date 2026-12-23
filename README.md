@@ -328,6 +328,13 @@ Individual write and destructive operations are protected by admin permissions; 
 | `npm run preview` | Preview the production bundle |
 | `npm run lint` | Run ESLint |
 
+## CI and production monitoring
+
+- **CI** (`.github/workflows/ci.yml`) runs the backend tests and the frontend build on every pull request and on pushes to `main` and `development`.
+- **Production check** (`.github/workflows/production-check.yml`) tests the live site every 30 minutes, after backend changes reach `main`, and on demand from the Actions tab. It covers the frontend, API, database, CORS, Google sign-in and the live interview socket. When something fails it opens a GitHub issue labelled `production-down`, and closes it once everything works again.
+
+Set the repository variables `PROD_API_URL` and `PROD_WEB_URL` if the production addresses change. Run the same check locally with `node .github/scripts/check-production.mjs`.
+
 ## Current limitations and production notes
 
 - Text is extracted from PDF, DOC, and DOCX resumes; scanned documents without text are not supported.

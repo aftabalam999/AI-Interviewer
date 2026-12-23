@@ -1,0 +1,65 @@
+name: Production check
+
+on:
+  schedule:
+    - cron: '7,37 * * * *' # every 30 minutes
+  push:
+    branches: [main]
+    paths: ['backend/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: production-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # Forks have no production site to watch
+    if: github.repository == 'aftabalam999/AI-Interviewer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the live site
+        id: check
+        env:
+          PROD_API_URL: ${{ vars.PROD_API_URL }}
+          PROD_WEB_URL: ${{ vars.PROD_WEB_URL }}
+          # After a push, first wait until this commit is the one running
+          EXPECT_COMMIT: ${{ github.event_name == 'push' && github.sha || '' }}
+        run: node .github/scripts/check-production.mjs
+
+      - name: Open or update the alert issue
+        if: failure() && steps.check.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          printf '\n[Open the failed run](%s)\n' "$RUN_URL" >> report.md
+          issue=$(gh issue list --label production-down --state open --json number --jq '.[0].number // empty')
+          if [ -n "$issue" ]; then
+            # Keep one issue up to date instead of commenting every 30 minutes
+            gh issue edit "$issue" --body-file report.md
+          else
+            gh label create production-down --color B60205 --description "The live site is failing its checks" --force
+            gh issue create --title "Production is not working" --label production-down --assignee "$GITHUB_REPOSITORY_OWNER" --body-file report.md
+          fi
+
+      - name: Close the alert issue after recovery
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for issue in $(gh issue list --label production-down --state open --json number --jq '.[].number'); do
+            gh issue close "$issue" --comment "All production checks pass again."
+          done
