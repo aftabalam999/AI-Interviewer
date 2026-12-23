@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ExternalLink, Globe, Pencil, Trash2 } from 'lucide-react';
+import { ExternalLink, Pencil, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { builtResumeAPI, portfolioAPI, resumeAPI } from '@/services/api';
 import ResumeSourcePicker from '@/features/resume-import/ResumeSourcePicker';
+import TemplatePicker from '@/features/portfolio/TemplatePicker';
 import { THEMES, resolveTheme } from '@/features/portfolio/themes';
 
 export default function PortfolioPage() {
@@ -13,6 +14,7 @@ export default function PortfolioPage() {
   const [uploads, setUploads] = useState([]);
   const [built, setBuilt] = useState([]);
   const [busy, setBusy] = useState(null);
+  const [template, setTemplate] = useState(null); // without one, we pick by profession
   const startedFrom = useRef(null);
 
   useEffect(() => {
@@ -74,9 +76,7 @@ export default function PortfolioPage() {
           <div className="grid lg:grid-cols-2 gap-4">
             {portfolios.map((p) => (
               <div key={p._id} className="card p-4 sm:p-5 flex items-center gap-2 sm:gap-4 min-w-0">
-                <div className="p-2.5 rounded-xl flex-shrink-0" style={{ backgroundColor: p.accentColor }}>
-                  <Globe className="w-5 h-5 text-white" />
-                </div>
+                <img src={`/templates/${resolveTheme(p.theme)}.webp`} alt="" width="640" height="400" className="w-20 sm:w-28 h-auto rounded-lg flex-shrink-0" />
                 <div className="min-w-0 flex-1">
                   <p className="text-white font-medium truncate">/p/{p.slug}</p>
                   <p className="text-xs text-slate-500 mt-1">
@@ -95,15 +95,23 @@ export default function PortfolioPage() {
         </section>
       )}
 
+      <section className="space-y-4">
+        <div>
+          <h3 className="font-semibold text-white">1. Choose a template</h3>
+          <p className="text-sm text-slate-400 mt-1">You can switch to another one at any time. If you skip this, we pick one that suits your profession.</p>
+        </div>
+        <TemplatePicker value={template} onPick={(t) => setTemplate((prev) => (prev === t.id ? null : t.id))} />
+      </section>
+
       <ResumeSourcePicker
-        title="Create a portfolio from your resume"
+        title="2. Choose your resume"
         description="We build the website from your resume. It stays private until you publish it."
         uploads={uploads}
         built={built}
         busyId={busy}
         disabled={busy !== null}
         onUploaded={(resume) => setUploads((prev) => [resume, ...prev])}
-        onPick={create}
+        onPick={(source) => create(template ? { ...source, theme: template } : source)}
       />
     </div>
   );

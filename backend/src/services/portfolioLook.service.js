@@ -1,32 +1,45 @@
 /**
  * services/portfolioLook.service.js — the first look of a new website.
  *
- * The theme follows from the profession, and everything else from the person's
- * name, so two people rarely start with the same website. The owner can change
- * both in the editor. Ids must match the themes in
- * frontend/src/features/portfolio/themes.js.
+ * The owner chooses a template or gets one that suits the profession; the name
+ * decides between several, so two people rarely start with the same website.
+ * Ids and colours must match frontend/src/features/portfolio/themes.js.
  */
 
 const crypto = require('crypto');
 
-const THEMES = ['velvet', 'prism', 'nova', 'pulse'];
-const COLORS = ['#c8a15a', '#2f5bff', '#12a07a', '#e5484d', '#7c5cff', '#f0743e', '#12a5bd', '#e0528d'];
+// Every template with the colour it was designed in
+const THEMES = {
+  velvet: '#c8a15a',
+  prism: '#2f5bff',
+  desktop: '#2f5bff',
+  atelier: '#2f6b4f',
+  nova: '#12a07a',
+  pop: '#ffc21a',
+  spotlight: '#e5484d',
+  aura: '#12a5bd',
+  journey: '#f0743e',
+  pulse: '#e5484d',
+  orbit: '#7c5cff',
+  retro: '#e0528d',
+};
 
 // The first match wins
 const BY_PROFESSION = [
-  [/design|artist|photograph|film|video|animat|illustrat|creative|fashion/i, ['velvet', 'pulse', 'prism']],
-  [/market|sales|event|brand|social media|advertis|growth|sport|fitness/i, ['pulse', 'prism']],
-  [/develop|engineer|program|software|data|devops|security|full.?stack|back.?end|front.?end/i, ['nova', 'prism', 'velvet']],
+  [/film|video|photograph|actor|theat|music/i, ['spotlight', 'retro', 'velvet']],
+  [/design|artist|animat|illustrat|creative|fashion|architect/i, ['atelier', 'velvet', 'pop', 'pulse']],
+  [/market|sales|event|brand|social media|advertis|growth|sport|fitness/i, ['pulse', 'pop', 'prism']],
+  [/develop|engineer|program|software|data|devops|security|full.?stack|back.?end|front.?end/i, ['nova', 'desktop', 'orbit', 'aura', 'prism']],
+  [/teach|train|student|intern|coach|counsel|social work|travel/i, ['journey', 'pop', 'prism']],
 ];
+const ANY = ['velvet', 'prism', 'atelier', 'aura', 'journey'];
 
-const pickLook = (content) => {
-  const hash = crypto.createHash('sha256').update(`${content.fullName}|${content.email}`).digest();
+const pickLook = (content, chosen) => {
   const jobs = [content.headline, ...content.experience.map((e) => e.role)].join(' ');
-  const themes = BY_PROFESSION.find(([pattern]) => pattern.test(jobs))?.[1] ?? ['velvet', 'prism'];
-  return {
-    theme: themes[hash[0] % themes.length],
-    accentColor: COLORS[hash[1] % COLORS.length],
-  };
+  const fitting = BY_PROFESSION.find(([pattern]) => pattern.test(jobs))?.[1] ?? ANY;
+  const [number] = crypto.createHash('sha256').update(`${content.fullName}|${content.email}`).digest();
+  const theme = Object.hasOwn(THEMES, chosen) ? chosen : fitting[number % fitting.length];
+  return { theme, accentColor: THEMES[theme] };
 };
 
-module.exports = { THEMES, COLORS, pickLook };
+module.exports = { THEMES, pickLook };

@@ -16,8 +16,8 @@ export const safeUrl = (value) => {
   return url && escape(url);
 };
 
-/** Joins lines and drops the ones that are empty or false. */
-export const block = (...lines) => lines.flat().filter(Boolean).join('\n');
+/** Joins lines, also from nested lists, and drops the ones that are empty or false. */
+export const block = (...lines) => lines.flat(Infinity).filter(Boolean).join('\n');
 
 const indent = (html) => html.split('\n').map((l) => (l ? `  ${l}` : l)).join('\n');
 

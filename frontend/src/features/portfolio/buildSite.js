@@ -7,13 +7,21 @@
 import { joinText } from '../../utils/resumeText.js';
 import { palette } from './colors.js';
 import { block, el, escape, prepare } from './html.js';
+import atelier from './layouts/atelier.js';
+import aura from './layouts/aura.js';
+import desktop from './layouts/desktop.js';
+import journey from './layouts/journey.js';
 import nova from './layouts/nova.js';
+import orbit from './layouts/orbit.js';
+import pop from './layouts/pop.js';
 import prism from './layouts/prism.js';
 import pulse from './layouts/pulse.js';
+import retro from './layouts/retro.js';
+import spotlight from './layouts/spotlight.js';
 import velvet from './layouts/velvet.js';
 import { resolveTheme } from './themes.js';
 
-const LAYOUTS = { nova, prism, pulse, velvet };
+const LAYOUTS = { atelier, aura, desktop, journey, nova, orbit, pop, prism, pulse, retro, spotlight, velvet };
 
 const BASE = `body { margin: 0; }
 .site { --ease: cubic-bezier(0.16, 1, 0.3, 1); position: relative; min-height: 100vh; overflow-x: clip; overflow-wrap: break-word; -webkit-font-smoothing: antialiased; }
