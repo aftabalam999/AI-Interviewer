@@ -1,19 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FileText, Loader2, Pencil, Trash2, Upload } from 'lucide-react';
+import { FileText, Loader2, Pencil, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { builtResumeAPI, resumeAPI } from '@/services/api';
 import PdfPreview from '@/features/resume-builder/PdfPreview';
+import ResumeSourcePicker from '@/features/resume-import/ResumeSourcePicker';
 import { COLORS, SAMPLE, TEMPLATES } from '@/features/resume-builder/templates';
-
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 export default function ResumeBuilderPage() {
   const navigate = useNavigate();
-  const fileInput = useRef(null);
   const [built, setBuilt] = useState([]);
   const [uploads, setUploads] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(null); // what is being created right now
 
   useEffect(() => {
@@ -22,8 +19,7 @@ export default function ResumeBuilderPage() {
         setBuilt(b.data.resumes || []);
         setUploads((u.data.resumes || []).filter((r) => r.parseStatus === 'parsed'));
       })
-      .catch(() => toast.error('Failed to load your resumes'))
-      .finally(() => setLoading(false));
+      .catch(() => toast.error('Failed to load your resumes'));
   }, []);
 
   const open = (data) => {
@@ -43,7 +39,7 @@ export default function ResumeBuilderPage() {
     }
   };
 
-  const importResume = async (resumeId) => {
+  const importResume = async ({ resumeId }) => {
     setBusy(resumeId);
     const id = toast.loading('AI is reading your resume...');
     try {
@@ -52,29 +48,6 @@ export default function ResumeBuilderPage() {
       open(data);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not import the resume', { id });
-      setBusy(null);
-    }
-  };
-
-  const uploadAndImport = async (event) => {
-    const file = event.target.files[0];
-    event.target.value = ''; // lets the same file be chosen again
-    if (!file) return;
-    if (file.size > MAX_FILE_SIZE) return toast.error('File size must be under 5MB');
-
-    setBusy('upload');
-    const form = new FormData();
-    form.append('resume', file);
-    try {
-      const { data } = await resumeAPI.upload(form);
-      if (data.resume.parseStatus !== 'parsed') {
-        toast.error('This file has no readable text. Use a PDF or Word file that is not a scan.');
-        return setBusy(null);
-      }
-      setUploads((prev) => [data.resume, ...prev]);
-      await importResume(data.resume._id);
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Upload failed');
       setBusy(null);
     }
   };
@@ -102,7 +75,7 @@ export default function ResumeBuilderPage() {
           <h3 className="font-semibold text-white">Continue editing</h3>
           <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
             {built.map((resume) => (
-              <div key={resume._id} className="card p-5 flex items-center gap-4">
+              <div key={resume._id} className="card p-4 sm:p-5 flex items-center gap-2 sm:gap-4 min-w-0">
                 <div className="p-2.5 rounded-xl flex-shrink-0" style={{ backgroundColor: resume.accentColor }}>
                   <FileText className="w-5 h-5 text-white" />
                 </div>
@@ -124,34 +97,15 @@ export default function ResumeBuilderPage() {
         </section>
       )}
 
-      <section className="card p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h3 className="font-semibold text-white">Edit your existing resume</h3>
-            <p className="text-slate-400 text-sm mt-1">
-              We copy its text into the editor, where you can change anything and pick a design. Your original file stays as it is.
-            </p>
-          </div>
-          <button onClick={() => fileInput.current.click()} disabled={busy !== null} className="btn-primary flex-shrink-0">
-            {busy === 'upload' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-            {busy === 'upload' ? 'Uploading...' : 'Upload Resume'}
-          </button>
-          <input ref={fileInput} type="file" accept=".pdf,.doc,.docx" onChange={uploadAndImport} className="hidden" aria-label="Upload resume file" />
-        </div>
-        {!loading && uploads.length > 0 && (
-          <div className="border-t border-surface-border pt-4">
-            <p className="text-xs text-slate-500 mb-2">Or choose one you already uploaded</p>
-            <div className="flex flex-wrap gap-2">
-              {uploads.map((r) => (
-                <button key={r._id} onClick={() => importResume(r._id)} disabled={busy !== null} className="btn-secondary text-sm py-2 max-w-full">
-                  {busy === r._id ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
-                  <span className="truncate">{r.originalName}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
+      <ResumeSourcePicker
+        title="Edit your existing resume"
+        description="We copy its text into the editor, where you can change anything and pick a design. Your original file stays as it is."
+        uploads={uploads}
+        busyId={busy}
+        disabled={busy !== null}
+        onUploaded={(resume) => setUploads((prev) => [resume, ...prev])}
+        onPick={importResume}
+      />
 
       <section className="space-y-4">
         <h3 className="font-semibold text-white">Start with a template</h3>

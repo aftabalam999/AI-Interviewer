@@ -8,7 +8,7 @@
  *   - Event:            'admin:logout'
  *
  * Provides:
- *   admin, accessToken, isAdminAuthenticated, isLoading, adminRole,
+ *   admin, accessToken, isAdminAuthenticated, isLoading,
  *   completeAdminLogin, adminLogout, isSuperAdmin
  *
  * Usage:
@@ -78,7 +78,7 @@ const adminAuthReducer = (state, action) => {
 };
 
 // ─── Context ──────────────────────────────────────────────────────
-export const AdminAuthContext = createContext(null);
+const AdminAuthContext = createContext(null);
 
 // ─── Provider ─────────────────────────────────────────────────────
 export const AdminAuthProvider = ({ children }) => {
@@ -121,7 +121,7 @@ export const AdminAuthProvider = ({ children }) => {
     } else if (!state.isLoading && !state.isAdminAuthenticated) {
       clearAdminAuth();
     }
-  }, [state.isAdminAuthenticated, state.admin, state.accessToken, state.isLoading]);
+  }, [state.isAdminAuthenticated, state.admin, state.accessToken, state.refreshToken, state.isLoading]);
 
   // ── Listen for forced logout (token refresh failure) ──────────
   useEffect(() => {
@@ -151,10 +151,8 @@ export const AdminAuthProvider = ({ children }) => {
     });
   }, []);
 
-  const adminLogout = useCallback(async () => {
-    try {
-      await adminApi.post('/admin/auth/logout');
-    } catch { /* ignore — logout is local-first */ }
+  // Tokens only live in this browser, so signing out means forgetting them
+  const adminLogout = useCallback(() => {
     dispatch({ type: ACTIONS.LOGOUT });
     useAuthStore.getState().logout(); // one Google sign-in opened both sessions
   }, []);
@@ -164,28 +162,12 @@ export const AdminAuthProvider = ({ children }) => {
   }, []);
 
   // ─── Derived helpers ──────────────────────────────────────────
-  const adminRole    = state.admin?.role ?? null;
-  const isSuperAdmin = adminRole === 'super_admin';
-  const isAdmin      = ['admin', 'super_admin', 'support'].includes(adminRole);
-
-  const FALLBACK_PERMISSIONS = {
-    super_admin: ['*'],
-    admin: [
-      'view:users', 'update:users',
-      'view:prompts', 'update:prompts',
-      'view:logs', 'view:analytics',
-      'delete:content',
-    ],
-    support: [
-      'view:users', 'update:users',
-      'view:logs',
-    ],
-  };
+  const isSuperAdmin = state.admin?.role === 'super_admin';
 
   const hasPermission = useCallback((perm) => {
     const role = state.admin?.role;
     if (!role) return false;
-    const perms = state.admin?.permissions || FALLBACK_PERMISSIONS[role] || [];
+    const perms = state.admin?.permissions || [];
     if (perms.includes('*')) return true; // super admin wildcard override
     return perms.includes(perm);
   }, [state.admin]);
@@ -198,9 +180,7 @@ export const AdminAuthProvider = ({ children }) => {
     isLoading:           state.isLoading,
     error:               state.error,
     // Derived
-    adminRole,
     isSuperAdmin,
-    isAdmin,
     hasPermission,
     // Actions
     completeAdminLogin,

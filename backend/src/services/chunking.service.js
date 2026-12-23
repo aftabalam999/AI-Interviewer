@@ -44,13 +44,6 @@ const JD_SECTIONS = [
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 /**
- * Rough token count: 1 token ≈ 4 chars
- */
-function estimateTokens(text) {
-  return Math.ceil(text.length / 4);
-}
-
-/**
  * Detect the most likely section label for a block of text.
  */
 function detectSection(text, patterns) {
@@ -214,4 +207,4 @@ function chunkResumeAndJD(resumeText, jdText) {
   return [...jdChunks, ...resumeChunks]; // JD first for RAG query relevance
 }
 
-module.exports = { chunkDocument, chunkResumeAndJD, estimateTokens };
+module.exports = { chunkResumeAndJD };

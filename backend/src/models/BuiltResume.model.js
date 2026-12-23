@@ -37,4 +37,3 @@ const builtResumeSchema = new mongoose.Schema(
 );
 
 module.exports = mongoose.model('BuiltResume', builtResumeSchema);
-module.exports.TEMPLATES = TEMPLATES;

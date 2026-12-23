@@ -54,7 +54,7 @@ function RoleBadge({ role }) {
 }
 
 // ─── Profile Drawer Component ─────────────────────────────────────
-function UserProfileDrawer({ userId, onClose, onUpdateSuccess }) {
+function UserProfileDrawer({ userId, onClose }) {
   const [details, setDetails] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -419,7 +419,7 @@ export default function AdminUsersPage() {
       {activeDrawerUserId && (
         <>
           <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-30" onClick={() => setActiveDrawerUserId(null)} />
-          <UserProfileDrawer userId={activeDrawerUserId} onClose={() => setActiveDrawerUserId(null)} onUpdateSuccess={fetchUsers} />
+          <UserProfileDrawer userId={activeDrawerUserId} onClose={() => setActiveDrawerUserId(null)} />
         </>
       )}
 

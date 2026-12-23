@@ -17,4 +17,4 @@ const getPagination = (query, defaultLimit = 10, maxLimit = 100) => {
   return { page, limit, skip: (page - 1) * limit };
 };
 
-module.exports = { toStr, escapeRegex, containsFilter, getPagination };
+module.exports = { toStr, containsFilter, getPagination };

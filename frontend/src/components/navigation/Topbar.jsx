@@ -1,4 +1,4 @@
-import { Menu, Bell } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { useLocation } from 'react-router-dom';
 
@@ -9,13 +9,14 @@ const PAGE_TITLES = {
   '/sessions': 'Session History',
   '/resumes': 'My Resumes',
   '/resume-builder': 'Resume Builder',
+  '/portfolio': 'Portfolio',
   '/profile': 'Profile',
 };
 
 export default function Topbar({ onMenuClick }) {
   const { user } = useAuthStore();
   const { pathname } = useLocation();
-  const title = PAGE_TITLES[pathname] || (pathname.startsWith('/resume-builder/') && 'Edit Resume') || 'AI Interview';
+  const title = PAGE_TITLES[pathname] || (pathname.startsWith('/resume-builder/') && 'Edit Resume') || (pathname.startsWith('/portfolio/') && 'Edit Portfolio') || 'AI Interview';
 
   return (
     <header className="h-16 bg-surface-card border-b border-surface-border flex items-center justify-between px-6 flex-shrink-0">
@@ -30,10 +31,7 @@ export default function Topbar({ onMenuClick }) {
       </div>
 
       <div className="flex items-center gap-3">
-        <button className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-surface-hover transition-colors relative">
-          <Bell className="w-5 h-5" />
-        </button>
-        <div className="flex items-center gap-2 pl-3 border-l border-surface-border">
+        <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-full bg-gradient-brand flex items-center justify-center text-white font-bold text-xs">
             {user?.name?.charAt(0).toUpperCase()}
           </div>

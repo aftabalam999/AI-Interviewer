@@ -3,14 +3,8 @@ import api from '@/lib/axios';
 // AI calls regularly take longer than the default 30s timeout
 const AI_TIMEOUT = { timeout: 120_000 };
 
-// ── Auth ───────────────────────────────────────────────────────────
-export const authAPI = {
-  getMe: () => api.get('/auth/me'),
-};
-
 // ── User ───────────────────────────────────────────────────────────
 export const userAPI = {
-  getProfile: () => api.get('/users/profile'),
   updateProfile: (data) => api.put('/users/profile', data),
   getDashboard: () => api.get('/users/dashboard'),
 };
@@ -36,6 +30,16 @@ export const builtResumeAPI = {
   create: (data) => api.post('/resume-builder', data, AI_TIMEOUT),
   update: (id, data) => api.put(`/resume-builder/${id}`, data),
   delete: (id) => api.delete(`/resume-builder/${id}`),
+};
+
+// ── Portfolio ──────────────────────────────────────────────────────
+export const portfolioAPI = {
+  getPublic: (slug) => api.get(`/portfolios/public/${encodeURIComponent(slug)}`),
+  getAll: () => api.get('/portfolios'),
+  getById: (id) => api.get(`/portfolios/${id}`),
+  create: (source) => api.post('/portfolios', source, AI_TIMEOUT),
+  update: (id, data) => api.put(`/portfolios/${id}`, data),
+  delete: (id) => api.delete(`/portfolios/${id}`),
 };
 
 // ── Interview ──────────────────────────────────────────────────────

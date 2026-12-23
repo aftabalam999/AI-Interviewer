@@ -25,7 +25,7 @@ const adminApi = axios.create({
 });
 
 // ─── Helper: read admin auth from localStorage ────────────────────
-export const getAdminAuth = () => {
+const getAdminAuth = () => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     return raw ? JSON.parse(raw) : {};
@@ -35,7 +35,7 @@ export const getAdminAuth = () => {
 };
 
 // ─── Helper: update access token in localStorage ──────────────────
-export const setAdminAccessToken = (token) => {
+const setAdminAccessToken = (token) => {
   try {
     const current = getAdminAuth();
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...current, accessToken: token }));

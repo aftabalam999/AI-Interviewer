@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { BrainCircuit, Sparkles, FileText, BarChart3, ArrowRight, CheckCircle } from 'lucide-react';
+import { BrainCircuit, Sparkles, FileText, BarChart3, ArrowRight } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 
 const FEATURES = [

@@ -56,7 +56,6 @@ const requirePermission = (...permissions) => {
 };
 
 module.exports = {
-  ROLE_PERMISSIONS,
   ADMIN_ROLES,
   hasPermission,
   getRolePermissions,

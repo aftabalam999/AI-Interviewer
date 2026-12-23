@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  ChevronRight, ChevronLeft, SkipForward, CheckCircle,
+  ChevronLeft, SkipForward, CheckCircle,
   Clock, Mic, Send, Loader2, AlertCircle, BrainCircuit, Volume2, VolumeX, MessageSquare
 } from 'lucide-react';
 import { io } from 'socket.io-client';
@@ -170,10 +170,8 @@ export default function InterviewSessionPage() {
 
   // Stop listening when navigating away from question
   useEffect(() => {
-    if (isListening && recognition) {
-      recognition.stop();
-      setIsListening(false);
-    }
+    recognition?.stop();
+    setIsListening(false);
   }, [currentIdx, recognition]);
 
   // Elapsed timer

@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Trophy, TrendingUp, ThumbsUp, Target, Lightbulb,
-  BookOpen, ChevronDown, ChevronUp, CheckCircle, XCircle,
+  BookOpen, ChevronDown, ChevronUp, CheckCircle,
   RotateCcw, ArrowLeft, Star
 } from 'lucide-react';
 import { sessionAPI } from '@/services/api';

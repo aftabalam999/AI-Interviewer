@@ -49,7 +49,6 @@ AI-Interviewer/
 |-- LICENSE                      MIT license
 |-- backend/
 |   |-- package.json
-|   |-- BACKEND_STRUCTURE.md     Backend notes; this guide is more current
 |   `-- src/
 |       |-- app.js               Express application and API registration
 |       |-- server.js            HTTP server and process bootstrap
