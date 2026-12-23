@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -7,7 +7,12 @@ import {
 } from 'lucide-react';
 import { io } from 'socket.io-client';
 import { interviewAPI, sessionAPI } from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
 import toast from 'react-hot-toast';
+
+// The socket lives at the server root, while VITE_API_URL ends in /api. Passing that
+// path to io() would select a "/api" namespace that the server does not have.
+const SOCKET_URL = new URL(import.meta.env.VITE_API_URL || '/api', window.location.origin).origin;
 
 const DIFFICULTY_CLR = { easy: 'badge-success', medium: 'badge-warning', hard: 'badge-danger' };
 const CATEGORY_CLR   = { technical: 'badge-brand', behavioral: 'badge-slate', situational: 'badge-warning', hr: 'badge-success', culture_fit: 'badge-danger' };
@@ -33,7 +38,11 @@ export default function InterviewSessionPage() {
   const [isReceivingFeedback, setIsReceivingFeedback] = useState(false);
 
   useEffect(() => {
-    const s = io(import.meta.env.VITE_API_URL || 'http://localhost:5000', { withCredentials: true });
+    const s = io(SOCKET_URL, {
+      withCredentials: true,
+      // A function, so that a reconnect sends the current token
+      auth: (cb) => cb({ token: useAuthStore.getState().accessToken }),
+    });
     setSocket(s);
     
     s.on("ai_chunk", (chunk) => {
@@ -44,21 +53,24 @@ export default function InterviewSessionPage() {
       setIsReceivingFeedback(false);
     });
 
-    s.on("ai_error", () => {
+    s.on("ai_error", (message) => {
       setIsReceivingFeedback(false);
-      toast.error("Live AI connection failed.");
+      toast.error(message || "Live AI connection failed.");
     });
+
+    s.on("disconnect", () => setIsReceivingFeedback(false));
 
     return () => s.disconnect();
   }, []);
 
   const handleLiveAIFeedback = () => {
     if (!answerText.trim()) return toast.error('Say or type something to ask the AI!');
+    if (!socket?.connected) return toast.error('Live AI is not connected. Please try again in a moment.');
     setLiveFeedback('');
     setIsReceivingFeedback(true);
-    socket?.emit("live_answer", {
-      questionText: currentQuestion?.questionText,
-      expectedKeywords: currentQuestion?.expectedKeywords,
+    socket.emit("live_answer", {
+      sessionId: session._id,
+      questionId: currentQuestion._id,
       answerText: answerText.trim()
     });
   };
@@ -100,7 +112,10 @@ export default function InterviewSessionPage() {
         window.speechSynthesis.speak(utterance);
         setIsSpeaking(true);
       }, 500);
-      return () => clearTimeout(timer);
+      return () => {
+        clearTimeout(timer);
+        window.speechSynthesis.cancel(); // also stops the voice when leaving the page
+      };
     }
   }, [currentIdx, interview?.questions]);
 
@@ -131,9 +146,13 @@ export default function InterviewSessionPage() {
       rec.onerror = (e) => {
         console.error('Speech recognition error', e.error);
         setIsListening(false);
+        if (e.error === 'no-speech' || e.error === 'aborted') return;
         toast.error('Microphone access denied or failed.');
       };
+      // Browsers end recognition on their own after a silence
+      rec.onend = () => setIsListening(false);
       setRecognition(rec);
+      return () => rec.abort(); // release the microphone when leaving the page
     }
   }, []);
 
@@ -165,13 +184,31 @@ export default function InterviewSessionPage() {
 
   const formatTime = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
+  const initStarted = useRef(null);
   useEffect(() => {
+    // StrictMode runs effects twice in development; one session is enough
+    if (initStarted.current === interviewId) return;
+    initStarted.current = interviewId;
+
     const init = async () => {
       try {
         const { data: intData } = await interviewAPI.getById(interviewId);
         setInterview(intData.interview);
         const { data: sessData } = await sessionAPI.start(interviewId);
         setSession(sessData.session);
+
+        // Resuming: bring back saved answers and continue at the first open question
+        const saved = {};
+        (sessData.session.answers || []).forEach((a) => {
+          saved[a.questionId] = { answerText: a.answerText, skipped: a.skipped };
+        });
+        const questions = intData.interview.questions || [];
+        const firstOpen = questions.findIndex((q) => !saved[q._id]);
+        const startIdx = firstOpen === -1 ? Math.max(0, questions.length - 1) : firstOpen;
+        setSavedAnswers(saved);
+        setCurrentIdx(startIdx);
+        setAnswerText(saved[questions[startIdx]?._id]?.answerText || '');
+        setStartTime(Date.now());
       } catch (err) {
         toast.error(err.response?.data?.message || 'Failed to start session');
         navigate('/interviews');
@@ -187,8 +224,8 @@ export default function InterviewSessionPage() {
   const progress = totalQuestions ? ((currentIdx + 1) / totalQuestions) * 100 : 0;
 
   const saveAnswer = useCallback(async (skipped = false) => {
-    if (!session || !currentQuestion) return;
-    if (!answerText.trim() && !skipped) return;
+    if (!session || !currentQuestion) return false;
+    if (!answerText.trim() && !skipped) return false;
 
     setSubmitting(true);
     const timeTaken = Math.floor((Date.now() - startTime) / 1000);
@@ -200,18 +237,25 @@ export default function InterviewSessionPage() {
         timeTaken,
         skipped,
       });
-      setSavedAnswers((prev) => ({ ...prev, [currentQuestion._id]: { answerText, skipped } }));
+      setSavedAnswers((prev) => ({ ...prev, [currentQuestion._id]: { answerText: skipped ? '' : answerText, skipped } }));
       setStartTime(Date.now());
+      return true;
     } catch {
       toast.error('Failed to save answer');
+      return false;
     } finally {
       setSubmitting(false);
     }
   }, [session, currentQuestion, answerText, startTime]);
 
+  const drafts = useRef({});
+
   const handleNext = async (skip = false) => {
-    await saveAnswer(skip);
-    setAnswerText(savedAnswers[interview?.questions?.[currentIdx + 1]?._id]?.answerText || '');
+    // Stay on the question if it could not be saved, or the answer would be lost
+    if (!(await saveAnswer(skip))) return;
+    delete drafts.current[currentQuestion._id];
+    const nextId = interview?.questions?.[currentIdx + 1]?._id;
+    setAnswerText(drafts.current[nextId] ?? savedAnswers[nextId]?.answerText ?? '');
     setCurrentIdx((i) => i + 1);
     setElapsed(0);
     setStartTime(Date.now());
@@ -221,14 +265,19 @@ export default function InterviewSessionPage() {
 
   const handlePrev = () => {
     const prev = interview?.questions?.[currentIdx - 1];
+    // Keep unsaved text for when the candidate comes back to this question
+    if (answerText.trim()) drafts.current[currentQuestion._id] = answerText;
     setAnswerText(savedAnswers[prev?._id]?.answerText || '');
     setCurrentIdx((i) => i - 1);
+    setElapsed(0);
+    setStartTime(Date.now());
     setLiveFeedback('');
     setIsReceivingFeedback(false);
   };
 
-  const handleComplete = async () => {
-    await saveAnswer(false);
+  const handleComplete = async (skipLast = false) => {
+    // An empty last answer counts as skipped; a failed save must not end the session
+    if (!(await saveAnswer(skipLast || !answerText.trim()))) return;
     setCompleting(true);
     try {
       await sessionAPI.complete(session._id);
@@ -294,7 +343,7 @@ export default function InterviewSessionPage() {
             <span className={`badge ${CATEGORY_CLR[currentQuestion?.category] || 'badge-slate'}`}>
               {currentQuestion?.category?.replace('_', ' ')}
             </span>
-            {savedAnswers[currentQuestion?._id] && (
+            {savedAnswers[currentQuestion?._id] && !savedAnswers[currentQuestion._id].skipped && (
               <span className="badge badge-success"><CheckCircle className="w-3 h-3" /> Saved</span>
             )}
           </div>
@@ -335,6 +384,7 @@ export default function InterviewSessionPage() {
               className={`form-textarea h-44 transition-colors ${isListening ? 'border-brand-500 ring-1 ring-brand-500/50 bg-brand-500/5' : ''}`}
               placeholder="Type your answer here, or click 'Voice Input' to speak. Be concise yet thorough. For behavioral questions, use the STAR method..."
               value={answerText}
+              maxLength={10000}
               onChange={(e) => setAnswerText(e.target.value)}
             />
             <p className="text-slate-500 text-xs mt-1.5">{answerText.length} characters</p>
@@ -358,7 +408,7 @@ export default function InterviewSessionPage() {
               className="btn-secondary w-full py-2.5 text-sm gap-2"
             >
               {isReceivingFeedback ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessageSquare className="w-4 h-4 text-brand-400" />}
-              {isReceivingFeedback ? 'AI is thinking...' : 'Get Live AI Follow-up (Socket.io streamed)'}
+              {isReceivingFeedback ? 'AI is thinking...' : 'Get Live AI Follow-up'}
             </button>
             
             {(liveFeedback || isReceivingFeedback) && (
@@ -381,13 +431,13 @@ export default function InterviewSessionPage() {
 
       {/* Actions */}
       <div className="flex items-center justify-between">
-        <button onClick={handlePrev} disabled={currentIdx === 0 || submitting}
+        <button onClick={handlePrev} disabled={currentIdx === 0 || submitting || completing}
           className="btn-secondary disabled:opacity-30">
           <ChevronLeft className="w-4 h-4" /> Previous
         </button>
 
         <div className="flex items-center gap-2">
-          <button onClick={() => handleNext(true)} disabled={submitting}
+          <button onClick={() => (currentIdx < totalQuestions - 1 ? handleNext(true) : handleComplete(true))} disabled={submitting || completing}
             className="btn-ghost text-slate-400">
             <SkipForward className="w-4 h-4" /> Skip
           </button>
@@ -398,7 +448,7 @@ export default function InterviewSessionPage() {
               {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Send className="w-4 h-4" /> Save & Next</>}
             </button>
           ) : (
-            <button onClick={handleComplete} disabled={completing}
+            <button onClick={() => handleComplete()} disabled={submitting || completing}
               className="btn-primary bg-emerald-600 hover:bg-emerald-500">
               {completing
                 ? <><Loader2 className="w-4 h-4 animate-spin" /> Evaluating...</>

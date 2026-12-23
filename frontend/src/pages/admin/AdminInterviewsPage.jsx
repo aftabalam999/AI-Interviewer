@@ -16,6 +16,7 @@ import {
   getAdminInterviews, deleteAdminInterview,
   getAdminTemplates, createAdminTemplate, updateAdminTemplate, deleteAdminTemplate
 } from '@/services/admin.service';
+import { useAdminAuth } from '@/context';
 import toast from 'react-hot-toast';
 
 const STATUS_COLORS = {
@@ -277,6 +278,8 @@ function TemplateFormModal({ template, onSave, onClose }) {
 
 // ─── Main View Controller ─────────────────────────────────────────
 export default function AdminInterviewsPage() {
+  const { hasPermission } = useAdminAuth();
+  const canDelete = hasPermission('delete:content');
   const [activeTab, setActiveTab]   = useState('interviews'); // 'interviews' | 'templates'
   
   // Tab 1: Interviews logs state
@@ -448,6 +451,7 @@ export default function AdminInterviewsPage() {
                       <td className="px-4 py-3 text-right">
                         <button
                           onClick={() => setDelItem(iv)}
+                        hidden={!canDelete}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-all"
                           title="Delete Logs"
                         >

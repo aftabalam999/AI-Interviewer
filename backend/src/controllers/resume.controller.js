@@ -1,9 +1,10 @@
-const pdf = require('pdf-parse');
 const Resume = require('../models/Resume.model');
-const cloudinary = require('../config/cloudinary');
 const AppError = require('../utils/AppError');
 const { parseResumeAndJD } = require('../services/ai.service');
-const { chunkDocument, chunkResumeAndJD, estimateTokens } = require('../services/chunking.service');
+const { extractResumeText } = require('../services/textExtraction.service');
+const { deleteResumeFiles } = require('../services/resumeStorage.service');
+const logger = require('../config/logger');
+const { chunkResumeAndJD, estimateTokens } = require('../services/chunking.service');
 const { normalizeText } = require('../utils/normalizer');
 
 
@@ -15,21 +16,17 @@ exports.uploadResume = async (req, res, next) => {
 
   const { path: fileUrl, originalname, filename, size, mimetype } = req.file;
 
-  // Extract text from PDF for AI context
+  // Extract text for AI context
   let extractedText = null;
-  let parseStatus = 'pending';
+  let parseStatus = 'failed';
 
   try {
-    if (mimetype === 'application/pdf') {
-      const response = await fetch(fileUrl);
-      const arrayBuffer = await response.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
-      const pdfData = await pdf(buffer);
-      extractedText = pdfData.text?.slice(0, 8000) ?? null; // Limit to 8k chars
-      parseStatus = 'parsed';
-    }
-  } catch {
-    parseStatus = 'failed';
+    const response = await fetch(fileUrl);
+    if (!response.ok) throw new Error(`file download returned ${response.status}`);
+    extractedText = await extractResumeText(Buffer.from(await response.arrayBuffer()), mimetype);
+    if (extractedText) parseStatus = 'parsed'; // scanned files have no text
+  } catch (err) {
+    logger.error(`Resume text extraction failed: ${err.message}`);
   }
 
   // AI-powered structured extraction (resume-only, no JD needed)
@@ -80,14 +77,14 @@ exports.deleteResume = async (req, res, next) => {
   const resume = await Resume.findOne({ _id: req.params.id, userId: req.user._id });
   if (!resume) return next(new AppError('Resume not found.', 404));
 
-  // Delete from Cloudinary
-  try {
-    await cloudinary.uploader.destroy(resume.publicId, { resource_type: 'raw' });
-  } catch {
-    // Log but don't fail deletion
+  await deleteResumeFiles([resume]);
+  await resume.deleteOne();
+
+  // Keep a default as long as any resume is left
+  if (resume.isDefault) {
+    await Resume.findOneAndUpdate({ userId: req.user._id }, { isDefault: true }, { sort: '-createdAt' });
   }
 
-  await resume.deleteOne();
   res.status(200).json({ success: true, message: 'Resume deleted successfully.' });
 };
 
@@ -109,10 +106,10 @@ exports.parseResume = async (req, res, next) => {
   if (!resume) return next(new AppError('Resume not found.', 404));
 
   if (!resume.extractedText) {
-    return next(new AppError('No text extracted from this resume. Upload a valid PDF.', 400));
+    return next(new AppError('No text extracted from this resume. Upload a PDF or Word file that contains text.', 400));
   }
 
-  const jdText = req.body.jobDescription || '';
+  const jdText = typeof req.body.jobDescription === 'string' ? req.body.jobDescription.slice(0, 5000) : '';
 
   try {
     const parsedData = await parseResumeAndJD(resume.extractedText, jdText);
@@ -122,7 +119,8 @@ exports.parseResume = async (req, res, next) => {
 
     res.status(200).json({ success: true, parsedData });
   } catch (err) {
-    return next(new AppError(`AI parsing failed: ${err.message}`, 500));
+    logger.error(`Resume parsing failed: ${err.message}`);
+    return next(new AppError('AI could not parse the resume right now. Please try again.', 502));
   }
 };
 
@@ -131,7 +129,7 @@ exports.parseResume = async (req, res, next) => {
 exports.chunkPreview = async (req, res, next) => {
   const { resumeText = '', jobDescription = '' } = req.body;
 
-  if (!resumeText && !jobDescription) {
+  if (typeof resumeText !== 'string' || typeof jobDescription !== 'string' || (!resumeText.trim() && !jobDescription.trim())) {
     return next(new AppError('Provide at least one of resumeText or jobDescription.', 400));
   }
 
@@ -152,7 +150,7 @@ exports.chunkPreview = async (req, res, next) => {
     jdChunks:          enriched.filter((c) => c.metadata.type === 'job_description').length,
     sectionsFound:     [...new Set(enriched.map((c) => c.metadata.section))],
     avgTokensPerChunk: Math.round(enriched.reduce((s, c) => s + c.estimatedTokens, 0) / (enriched.length || 1)),
-    maxTokensInChunk:  Math.max(...enriched.map((c) => c.estimatedTokens)),
+    maxTokensInChunk:  Math.max(0, ...enriched.map((c) => c.estimatedTokens)),
   };
 
   res.status(200).json({ success: true, summary, chunks: enriched });

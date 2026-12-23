@@ -1,7 +1,13 @@
 const Interview = require('../models/Interview.model');
 const Resume = require('../models/Resume.model');
+const Session = require('../models/Session.model');
 const AppError = require('../utils/AppError');
+const logger = require('../config/logger');
+const { toStr, containsFilter, getPagination } = require('../utils/query');
 const { generateInterviewQuestions } = require('../services/ai.service');
+
+// A generation still marked "generating" after this long died with the server.
+const GENERATION_TIMEOUT_MS = 3 * 60 * 1000;
 
 // ─── POST /api/interviews ─────────────────────────────────────────
 exports.createInterview = async (req, res, next) => {
@@ -14,6 +20,10 @@ exports.createInterview = async (req, res, next) => {
     numberOfQuestions,
     resumeId,
   } = req.body;
+
+  if (resumeId && !(await Resume.exists({ _id: String(resumeId), userId: req.user._id }))) {
+    return next(new AppError('Resume not found.', 404));
+  }
 
   const interview = await Interview.create({
     userId: req.user._id,
@@ -36,32 +46,46 @@ exports.generateQuestions = async (req, res, next) => {
   const interview = await Interview.findOne({ _id: req.params.id, userId: req.user._id });
   if (!interview) return next(new AppError('Interview not found.', 404));
 
-  if (interview.generationStatus === 'generating') {
+  // Sessions point at question ids, so replacing the questions would break them.
+  if (['in_progress', 'completed'].includes(interview.status)) {
+    return next(new AppError('This interview has already been started. Create a new one instead.', 400));
+  }
+
+  // Claim the generation atomically so a double click cannot run it twice.
+  const claimed = await Interview.findOneAndUpdate(
+    {
+      _id: interview._id,
+      $or: [
+        { generationStatus: { $ne: 'generating' } },
+        { updatedAt: { $lt: new Date(Date.now() - GENERATION_TIMEOUT_MS) } },
+      ],
+    },
+    { generationStatus: 'generating', generationError: null }
+  );
+  if (!claimed) {
     return next(new AppError('Questions are already being generated.', 400));
   }
 
   // Fetch resume text if linked
   let resumeText = null;
   if (interview.resumeId) {
-    const resume = await Resume.findById(interview.resumeId).select('extractedText');
+    const resume = await Resume.findOne({ _id: interview.resumeId, userId: req.user._id }).select('extractedText');
     resumeText = resume?.extractedText ?? null;
   }
-
-  // Update status
-  interview.generationStatus = 'generating';
-  await interview.save();
 
   try {
     const questions = await generateInterviewQuestions({
       jobTitle: interview.jobTitle,
       jobDescription: interview.jobDescription,
       experienceLevel: interview.experienceLevel,
+      questionTypes: interview.questionTypes,
       numberOfQuestions: interview.numberOfQuestions,
       resumeText,
     });
 
     interview.questions = questions;
     interview.generationStatus = 'generated';
+    interview.generationError = null;
     interview.status = 'ready';
     await interview.save();
 
@@ -74,23 +98,26 @@ exports.generateQuestions = async (req, res, next) => {
     interview.generationStatus = 'failed';
     interview.generationError = err.message;
     await interview.save();
-    return next(new AppError(`AI generation failed: ${err.message}`, 500));
+    logger.error(`Question generation failed: ${err.message}`);
+    return next(new AppError('AI could not generate questions right now. Please try again.', 502));
   }
 };
 
 // ─── GET /api/interviews ──────────────────────────────────────────
 exports.getMyInterviews = async (req, res) => {
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 10;
-  const skip = (page - 1) * limit;
+  const { page, limit, skip } = getPagination(req.query);
+
+  const filter = { userId: req.user._id };
+  const search = toStr(req.query.search).trim();
+  if (search) filter.$or = [{ jobTitle: containsFilter(search) }, { company: containsFilter(search) }];
 
   const [interviews, total] = await Promise.all([
-    Interview.find({ userId: req.user._id })
+    Interview.find(filter)
       .sort('-createdAt')
       .skip(skip)
       .limit(limit)
       .select('-questions'),
-    Interview.countDocuments({ userId: req.user._id }),
+    Interview.countDocuments(filter),
   ]);
 
   res.status(200).json({
@@ -106,7 +133,7 @@ exports.getMyInterviews = async (req, res) => {
 // ─── GET /api/interviews/:id ──────────────────────────────────────
 exports.getInterviewById = async (req, res, next) => {
   const interview = await Interview.findOne({ _id: req.params.id, userId: req.user._id })
-    .populate({ path: 'resumeId', select: 'originalName fileUrl' });
+    .populate({ path: 'resumeId', match: { userId: req.user._id }, select: 'originalName fileUrl' });
 
   if (!interview) return next(new AppError('Interview not found.', 404));
   res.status(200).json({ success: true, interview });
@@ -116,5 +143,12 @@ exports.getInterviewById = async (req, res, next) => {
 exports.deleteInterview = async (req, res, next) => {
   const interview = await Interview.findOneAndDelete({ _id: req.params.id, userId: req.user._id });
   if (!interview) return next(new AppError('Interview not found.', 404));
+
+  // Finished results stay in the history; unfinished sessions can no longer continue.
+  await Session.updateMany(
+    { interviewId: interview._id, status: { $in: ['started', 'in_progress'] } },
+    { status: 'abandoned' }
+  );
+
   res.status(200).json({ success: true, message: 'Interview deleted.' });
 };

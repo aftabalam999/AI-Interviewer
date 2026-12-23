@@ -102,8 +102,8 @@ export default function AdminPromptsPage() {
       
       // Refresh sidebar list to update version labels
       fetchHeaders();
-    } catch {
-      toast.error('Error saving prompt changes.');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Error saving prompt changes.');
     } finally {
       setSaving(false);
     }
@@ -120,8 +120,8 @@ export default function AdminPromptsPage() {
       setContent(res.prompt.content || '');
       setReason('');
       fetchHeaders();
-    } catch {
-      toast.error('Version restore failed.');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Version restore failed.');
     } finally {
       setRestoring(false);
     }

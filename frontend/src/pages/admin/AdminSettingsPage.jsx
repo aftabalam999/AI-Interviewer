@@ -80,7 +80,7 @@ export default function AdminSettingsPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      await saveAdminSettings(form);
+      setForm(await saveAdminSettings(form));
       toast.success('System settings saved successfully.');
     } catch {
       toast.error('Error saving settings changes.');

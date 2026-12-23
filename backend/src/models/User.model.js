@@ -57,6 +57,11 @@ const userSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    googleId: {
+      type: String,
+      default: null,
+      select: false,
+    },
     passwordChangedAt: Date,
     refreshToken: {
       type: String,

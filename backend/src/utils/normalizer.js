@@ -22,7 +22,7 @@ const ABBREVIATIONS = [
   [/\bTS\b/g,          'TypeScript'],
   [/\bPY\b/g,          'Python'],
   [/\bRB\b/g,          'Ruby'],
-  [/\bGO\b(?!\s*lang)/gi, 'Golang'],   // GO but not "Golang" (already full)
+  [/\bGO\b/g,          'Golang'],     // uppercase only: "go" is an everyday verb
   [/\bRS\b/g,          'Rust'],
   [/\bKT\b/g,          'Kotlin'],
   [/\bSW\b/g,          'Swift'],
@@ -31,7 +31,7 @@ const ABBREVIATIONS = [
   [/\bRJS\b/g,         'React.js'],
   [/\bVJS\b/g,         'Vue.js'],
   [/\bNJS\b/g,         'Node.js'],
-  [/\bNEXT\b(?!\.\s*js)/gi, 'Next.js'],
+  [/\bNEXTJS\b/gi,     'Next.js'],    // never plain "next", an everyday word
   [/\bEXP\b/g,         'Express.js'],
 
   // Cloud & DevOps
@@ -103,8 +103,11 @@ const NOISE_RULES = [
   // E-mail address (privacy / noise for embeddings)
   [/[\w.+-]+@[\w-]+\.[a-z]{2,}/gi, '[email]'],
 
-  // Phone numbers (various formats)
-  [/(\+?\d[\d\s\-().]{7,}\d)/g, '[phone]'],
+  // Phone numbers (various formats), but not date ranges like "2019 - 2023"
+  [/\+?\d[\d \t\-().]{7,}\d/g, (match) => {
+    const digits = match.replace(/\D/g, '').length;
+    return digits >= 10 && !/\b(19|20)\d{2}\b/.test(match) ? '[phone]' : match;
+  }],
 
   // URLs (keep domain hint but remove full URL noise)
   [/https?:\/\/\S+/gi, '[url]'],
@@ -112,8 +115,8 @@ const NOISE_RULES = [
   // Repeated punctuation: "...", "---", "___", "!!!", "???"
   [/([!?.,;:\-_=*])\1{2,}/g, '$1'],
 
-  // Non-ASCII symbols that don't add meaning (keep %, $, #, @, &, +, -, /)
-  [/[^\x00-\x7F]/g, ' '],
+  // Non-ASCII symbols that don't add meaning; letters of any language are kept
+  [/[^\x00-\x7F\p{L}\p{M}\p{N}]/gu, ' '],
 
   // Multiple spaces / tabs on a single line → single space
   [/[ \t]{2,}/g, ' '],

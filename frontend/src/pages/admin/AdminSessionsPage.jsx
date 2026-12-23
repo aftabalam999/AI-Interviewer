@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Trash2, ChevronLeft, ChevronRight, MessageSquare } from 'lucide-react';
 import { getAdminSessions, deleteAdminSession } from '@/services/admin.service';
+import { useAdminAuth } from '@/context';
 import toast from 'react-hot-toast';
 
 function ConfirmModal({ message, onConfirm, onClose }) {
@@ -42,6 +43,8 @@ const STATUS_COLORS = {
 };
 
 export default function AdminSessionsPage() {
+  const { hasPermission } = useAdminAuth();
+  const canDelete = hasPermission('delete:content');
   const [data, setData]       = useState({ sessions: [], total: 0, pages: 1 });
   const [loading, setLoading] = useState(true);
   const [page, setPage]       = useState(1);
@@ -136,6 +139,7 @@ export default function AdminSessionsPage() {
                     <td className="px-4 py-3 text-right">
                       <button
                         onClick={() => setDelItem(s)}
+                        hidden={!canDelete}
                         className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-all"
                         title="Delete"
                       >

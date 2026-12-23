@@ -82,3 +82,7 @@ export const useAuthStore = create(
     }
   )
 );
+
+// lib/axios.js refreshes tokens outside React; mirror what it does here.
+window.addEventListener('auth:token', (e) => useAuthStore.getState().setAccessToken(e.detail));
+window.addEventListener('auth:logout', () => useAuthStore.getState().logout());

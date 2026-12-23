@@ -11,14 +11,18 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   CreditCard, DollarSign, RefreshCw, AlertOctagon, CheckCircle2,
-  XCircle, Filter, Search, Download, Trash2, ShieldAlert, Clock, Eye
+  XCircle, Filter, Search, Download, Trash2, ShieldAlert, Clock, Eye, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import {
   getAdminTransactions, getAdminPaymentStats, refundAdminTransaction, getAdminWebhookLogs
 } from '@/services/admin.service';
+import { useAdminAuth } from '@/context';
+import { downloadCSV } from '@/utils/csv';
 import toast from 'react-hot-toast';
 
 export default function AdminPaymentsPage() {
+  const { hasPermission } = useAdminAuth();
+  const canRefund = hasPermission('refund:payments');
   const [activeTab, setActiveTab] = useState('transactions'); // 'transactions' | 'failed' | 'webhooks'
 
   // Data states
@@ -127,16 +131,7 @@ export default function AdminPaymentsPage() {
       tx.refundReason || '—'
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' 
-      + [headers.join(','), ...rows.map(e => e.map(val => `"${val}"`).join(','))].join('\n');
-    
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `transactions_export_${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCSV(`transactions_export_${Date.now()}.csv`, headers, rows);
     toast.success('CSV compiled and downloaded.');
   };
 
@@ -146,12 +141,12 @@ export default function AdminPaymentsPage() {
     setRefunding(true);
     try {
       await refundAdminTransaction(refundItem._id, refundReason);
-      toast.success('Payment successfully refunded. User premium access revoked.');
+      toast.success('Marked as refunded and premium access revoked. Send the money back in your payment provider.');
       setRefundItem(null);
       setRefundReason('');
       loadActiveData();
-    } catch {
-      toast.error('Refund transaction failure.');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Refund transaction failure.');
     } finally {
       setRefunding(false);
     }
@@ -353,7 +348,7 @@ export default function AdminPaymentsPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {tx.status === 'success' && (
+                        {tx.status === 'success' && canRefund && (
                           <button
                             onClick={() => { setRefundItem(tx); setRefundReason(''); }}
                             className="text-xs text-red-400 font-semibold hover:text-red-300 hover:underline"
@@ -498,10 +493,10 @@ export default function AdminPaymentsPage() {
           <p className="text-slate-500 text-xs">Page {page} of {totalPages}</p>
           <div className="flex gap-2">
             <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="p-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-400 hover:text-white disabled:opacity-40 transition-all">
-              <RefreshCw size={15} />
+              <ChevronLeft size={15} />
             </button>
             <button disabled={page === totalPages} onClick={() => setPage(p => p + 1)} className="p-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-400 hover:text-white disabled:opacity-40 transition-all">
-              <RefreshCw size={15} />
+              <ChevronRight size={15} />
             </button>
           </div>
         </div>
@@ -516,7 +511,7 @@ export default function AdminPaymentsPage() {
               Issue Refund Request?
             </h3>
             <p className="text-slate-400 text-xs leading-relaxed">
-              Are you sure you want to refund this purchase of <strong className="text-white">${refundItem.amount.toFixed(2)}</strong>? This will marking the receipt as refunded and revoke candidate premium permissions.
+              Are you sure you want to refund this purchase of <strong className="text-white">${refundItem.amount.toFixed(2)}</strong>? This only marks the receipt as refunded and revokes premium access. No money is moved: send it back in your payment provider.
             </p>
             <div>
               <label className="form-label">Reason for Refund*</label>

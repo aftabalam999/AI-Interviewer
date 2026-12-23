@@ -10,110 +10,45 @@
 
 const SystemPrompt = require('../models/SystemPrompt.model');
 const AppError     = require('../utils/AppError');
+const { audit }    = require('../utils/audit');
+const { PROMPTS, missingPlaceholders } = require('../services/promptDefaults');
 
-// ─── Default Prompts Dictionary (Self-Healing Seeds) ─────────────
-const DEFAULT_PROMPTS = [
-  {
-    category: 'interview',
-    name: 'Interview Conversation Follow-Up',
-    description: 'Dictates the persona and speech formatting of the AI Interviewer during candidate voice sessions.',
-    content: 'Act as an AI interviewer. The candidate just responded to the following question. Provide a brief, conversational, and direct 1-3 sentence follow-up or acknowledgment based ONLY on their answer. Do not return JSON. Just speak as an interviewer naturally.',
-  },
-  {
-    category: 'resume_parser',
-    name: 'Structured Resume & JD Extractor',
-    description: 'Parses unstructured candidate files and job descriptions into standard schema layouts.',
-    content: `You are an expert resume and job description parser.
-
-Extract structured data in strict JSON format.
-
-From Resume:
-- name
-- skills (array)
-- experience (array of objects: role, company, duration, tech)
-- projects (array: title, tech stack, description)
-- education
-
-From Job Description:
-- role
-- required_skills (array)
-- preferred_skills (array)
-- responsibilities (array)
-
-Rules:
-- Do not hallucinate
-- If missing, return empty array or null
-- Keep output strictly JSON`,
-  },
-  {
-    category: 'ats_scorer',
-    name: 'Candidate Alignment Match Scorer',
-    description: 'Scores the relevance match rate between candidates and active platform listings.',
-    content: `You are a strict technical recruiter evaluating a candidate's resume against a job description.
-
-Analyze the match rate, compute a score out of 100, identify skill gaps, and provide recommendations.
-
-Format output as JSON:
-{
-  "score": Number,
-  "matchingSkills": ["skill1", "skill2"],
-  "missingSkills": ["skill3", "skill4"],
-  "suggestion": "Detailed evaluation text..."
-}`,
-  },
-  {
-    category: 'career_coach',
-    name: 'Interactive Career Coach Advice',
-    description: 'Provides suggestions, skill benchmarks, and learning recommendations.',
-    content: 'You are an empathetic, expert career coach. Analyze the user\'s resume, mock interview performance, and profile to provide helpful career guidance, tips for technical improvement, and interview preparation action plans.',
-  },
-  {
-    category: 'job_recommendation',
-    name: 'Platform Job Recommendations',
-    description: 'Recommends matching job openings based on resume details.',
-    content: 'Analyze the user\'s profile and skills, then match them to available listings. Return matches in JSON format detailing why they are a strong match and suggestions on how to improve application success rate.',
-  },
-  {
-    category: 'feedback_report',
-    name: 'Interview Session Final Report Evaluator',
-    description: 'Calculates the overall mock interview score and formats summaries.',
-    content: `You are a senior interviewer providing a final interview report. Evaluate the candidate's answers, score their communication, technical depth, and speed.
-
-Format output as a structured report:
-{
-  "scores": {
-    "technical": Number,
-    "communication": Number
-  },
-  "strongPoints": ["point1", "point2"],
-  "weakPoints": ["point3", "point4"],
-  "detailedFeedback": "Overall feedback text..."
-}`,
-  },
-];
-
-// Seed defaults helper
-const seedDefaultPrompts = async () => {
-  for (const def of DEFAULT_PROMPTS) {
-    const exists = await SystemPrompt.findOne({ category: def.category });
-    if (!exists) {
-      await SystemPrompt.create({
-        ...def,
-        version: 1,
-        history: [{
-          version: 1,
-          content: def.content,
-          changeReason: 'Seed Default Preset',
-        }]
+// Create missing prompts and repair ones that can no longer work. Older versions
+// seeded scoring prompts without the question/answer placeholders, which made the
+// AI grade answers it never saw. The old text stays in the version history.
+const syncPrompts = async () => {
+  for (const [category, def] of Object.entries(PROMPTS)) {
+    const { name, description, content } = def;
+    const doc = await SystemPrompt.findOne({ category });
+    if (!doc) {
+      await SystemPrompt.updateOne(
+        { category },
+        { $setOnInsert: { name, description, content, version: 1, history: [] } },
+        { upsert: true }
+      );
+    } else if (missingPlaceholders(category, doc.content).length) {
+      doc.history.push({
+        version: doc.version,
+        content: doc.content,
+        changeReason: 'Replaced automatically: required placeholders were missing',
       });
+      Object.assign(doc, { name, description, content, version: doc.version + 1 });
+      await doc.save();
     }
   }
+};
+
+const placeholderError = (category, content) => {
+  const missing = missingPlaceholders(category, content);
+  return missing.length
+    ? new AppError(`This prompt must contain: ${missing.map((k) => `\${${k}}`).join(', ')}`, 400)
+    : null;
 };
 
 // ─── GET /api/admin/prompts ────────────────────────────────────────
 exports.getAllPrompts = async (req, res) => {
   // Ensure default prompts exist
-  await seedDefaultPrompts();
+  await syncPrompts();
 
   const prompts = await SystemPrompt.find().sort('name').populate({ path: 'lastUpdatedBy', select: 'name email' });
   res.status(200).json({ success: true, data: prompts });
@@ -133,12 +68,15 @@ exports.getPromptById = async (req, res, next) => {
 exports.updatePrompt = async (req, res, next) => {
   const { content, changeReason } = req.body;
 
-  if (!content || !content.trim()) {
+  if (typeof content !== 'string' || !content.trim()) {
     return next(new AppError('Prompt content cannot be empty.', 400));
   }
 
   const prompt = await SystemPrompt.findById(req.params.id);
   if (!prompt) return next(new AppError('Prompt category not found.', 404));
+
+  const invalid = placeholderError(prompt.category, content);
+  if (invalid) return next(invalid);
 
   // Push current version into history log
   const prevHistoryItem = {
@@ -155,6 +93,7 @@ exports.updatePrompt = async (req, res, next) => {
   prompt.lastUpdatedBy = req.admin._id;
 
   await prompt.save();
+  await audit(req, { action: 'prompt_updated', details: `${req.admin.email} updated the "${prompt.name}" prompt to v${prompt.version}.` });
 
   res.status(200).json({ success: true, prompt });
 };
@@ -177,9 +116,12 @@ exports.restorePromptVersion = async (req, res, next) => {
     return next(new AppError('Target version is already the active version.', 400));
   }
 
-  if (!historicItem && parseInt(targetVersion) !== 1) {
+  if (!historicItem) {
     return next(new AppError('Specified version not found in history logs.', 404));
   }
+
+  const invalid = placeholderError(prompt.category, historicItem.content);
+  if (invalid) return next(invalid);
 
   // Push current active content into history
   const activeHistory = {
@@ -192,11 +134,12 @@ exports.restorePromptVersion = async (req, res, next) => {
   prompt.history.push(activeHistory);
 
   // Restore content
-  prompt.content = historicItem ? historicItem.content : prompt.history[0].content; // fallback to seed
+  prompt.content = historicItem.content;
   prompt.version += 1;
   prompt.lastUpdatedBy = req.admin._id;
 
   await prompt.save();
+  await audit(req, { action: 'prompt_restored', details: `${req.admin.email} restored the "${prompt.name}" prompt to v${targetVersion}.` });
 
   res.status(200).json({
     success: true,

@@ -1,8 +1,23 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { FcGoogle } from 'react-icons/fc';
+import toast from 'react-hot-toast';
+
+const GOOGLE_ERRORS = {
+  cancelled:  'Google sign-in was cancelled.',
+  unverified: 'Your Google email address is not verified.',
+  inactive:   'Your account has been deactivated. Contact support.',
+  failed:     'Google sign-in failed. Please try again.',
+};
 
 export default function RegisterPage() {
   const googleLoginUrl = `${import.meta.env.VITE_API_URL || '/api'}/auth/google`;
+  const [searchParams] = useSearchParams();
+  const googleError = searchParams.get('googleError');
+
+  useEffect(() => {
+    if (googleError) toast.error(GOOGLE_ERRORS[googleError] || GOOGLE_ERRORS.failed, { id: 'google-error' });
+  }, [googleError]);
 
   return (
     <div>

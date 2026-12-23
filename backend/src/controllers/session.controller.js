@@ -2,7 +2,13 @@ const Session = require('../models/Session.model');
 const Interview = require('../models/Interview.model');
 const User = require('../models/User.model');
 const AppError = require('../utils/AppError');
+const logger = require('../config/logger');
+const { getPagination } = require('../utils/query');
 const { evaluateAnswer, generateOverallFeedback } = require('../services/ai.service');
+
+const ACTIVE = ['started', 'in_progress'];
+const MAX_ANSWER_CHARS = 10000;
+const EVALUATION_CONCURRENCY = 4; // stay under the AI provider's rate limit
 
 // ─── POST /api/sessions/start ─────────────────────────────────────
 exports.startSession = async (req, res, next) => {
@@ -21,7 +27,7 @@ exports.startSession = async (req, res, next) => {
   const existingSession = await Session.findOne({
     userId: req.user._id,
     interviewId,
-    status: { $in: ['started', 'in_progress'] },
+    status: { $in: ACTIVE },
   });
 
   if (existingSession) {
@@ -44,17 +50,22 @@ exports.startSession = async (req, res, next) => {
 
 // ─── POST /api/sessions/:id/answer ────────────────────────────────
 exports.submitAnswer = async (req, res, next) => {
-  const { questionId, answerText, timeTaken, skipped } = req.body;
+  const { questionId } = req.body;
+  const skipped = req.body.skipped === true;
+  const answerText = skipped || typeof req.body.answerText !== 'string'
+    ? '' : req.body.answerText.slice(0, MAX_ANSWER_CHARS);
+  const timeTaken = Math.max(0, Number(req.body.timeTaken) || 0);
 
   const session = await Session.findOne({
     _id: req.params.id,
     userId: req.user._id,
-    status: { $in: ['started', 'in_progress'] },
+    status: { $in: ACTIVE },
   });
 
   if (!session) return next(new AppError('Active session not found.', 404));
 
   const interview = await Interview.findById(session.interviewId);
+  if (!interview) return next(new AppError('Interview not found.', 404));
   const question = interview.questions.id(questionId);
   if (!question) return next(new AppError('Question not found in interview.', 404));
 
@@ -62,15 +73,15 @@ exports.submitAnswer = async (req, res, next) => {
   const existing = session.answers.find((a) => a.questionId.toString() === questionId);
   if (existing) {
     existing.answerText = answerText;
-    existing.timeTaken = timeTaken;
+    existing.timeTaken = (existing.timeTaken || 0) + timeTaken;
     existing.skipped = skipped;
   } else {
     session.answers.push({
       questionId,
       questionText: question.questionText,
-      answerText: answerText || '',
-      timeTaken: timeTaken || 0,
-      skipped: skipped || false,
+      answerText,
+      timeTaken,
+      skipped,
     });
   }
 
@@ -85,36 +96,66 @@ exports.completeSession = async (req, res, next) => {
   const session = await Session.findOne({
     _id: req.params.id,
     userId: req.user._id,
-    status: { $in: ['started', 'in_progress'] },
+    status: { $in: ACTIVE },
   });
 
   if (!session) return next(new AppError('Active session not found.', 404));
 
   const interview = await Interview.findById(session.interviewId);
+  if (!interview) return next(new AppError('Interview not found.', 404));
+
+  // Questions that were never answered count as skipped, so leaving them out
+  // cannot raise the score.
+  const answered = new Set(session.answers.map((a) => a.questionId.toString()));
+  if (!session.answers.some((a) => a.answerText)) {
+    return next(new AppError('Answer at least one question before finishing.', 400));
+  }
+  interview.questions.forEach((q) => {
+    if (!answered.has(q._id.toString())) {
+      session.answers.push({ questionId: q._id, questionText: q.questionText, skipped: true });
+    }
+  });
+  const order = new Map(interview.questions.map((q, i) => [q._id.toString(), i]));
+  session.answers.sort((a, b) => order.get(a.questionId.toString()) - order.get(b.questionId.toString()));
 
   // ── AI Evaluate each answer ────────────────────────────────────
-  const evaluationPromises = session.answers.map(async (answer) => {
+  const toEvaluate = [];
+  session.answers.forEach((answer) => {
     if (answer.skipped || !answer.answerText) {
       answer.aiScore = 0;
       answer.aiFeedback = 'Question was skipped.';
-      return;
-    }
-    try {
-      const result = await evaluateAnswer({
-        questionText: answer.questionText,
-        answerText: answer.answerText,
-        expectedKeywords: interview.questions.id(answer.questionId)?.expectedKeywords || [],
-        jobTitle: interview.jobTitle,
-      });
-      answer.aiScore = result.score ?? 0;
-      answer.aiFeedback = result.feedback ?? '';
-    } catch {
-      answer.aiScore = 0;
-      answer.aiFeedback = 'Evaluation unavailable.';
+    } else {
+      toEvaluate.push(answer);
     }
   });
 
-  await Promise.all(evaluationPromises);
+  let failures = 0;
+  const evaluateNext = async () => {
+    for (let answer = toEvaluate.shift(); answer; answer = toEvaluate.shift()) {
+      try {
+        const result = await evaluateAnswer({
+          questionText: answer.questionText,
+          answerText: answer.answerText,
+          expectedKeywords: interview.questions.id(answer.questionId)?.expectedKeywords || [],
+          jobTitle: interview.jobTitle,
+        });
+        answer.aiScore = result.score;
+        answer.aiFeedback = result.feedback;
+      } catch (err) {
+        // An AI outage is not the candidate's fault: leave the answer out of the score.
+        failures += 1;
+        answer.aiScore = null;
+        answer.aiFeedback = 'Evaluation unavailable. This answer is not counted in your score.';
+        logger.error(`Answer evaluation failed: ${err.message}`);
+      }
+    }
+  };
+  const total = toEvaluate.length;
+  await Promise.all(Array.from({ length: EVALUATION_CONCURRENCY }, evaluateNext));
+
+  if (failures === total) {
+    return next(new AppError('AI evaluation is unavailable right now. Your answers are saved, please try again.', 502));
+  }
 
   // ── Generate overall feedback ──────────────────────────────────
   let overallData = {};
@@ -123,22 +164,32 @@ exports.completeSession = async (req, res, next) => {
       jobTitle: interview.jobTitle,
       answers: session.answers,
     });
-  } catch {
-    overallData = {};
+  } catch (err) {
+    logger.error(`Overall feedback failed: ${err.message}`);
   }
 
   // ── Finalize session ──────────────────────────────────────────
-  const overallScore = overallData.overallScore ?? session.calculateOverallScore();
-  session.overallScore = overallScore;
-  session.overallFeedback = overallData.improvementTips?.join(' ') ?? '';
-  session.strengths = overallData.strengths ?? [];
-  session.areasForImprovement = overallData.weaknesses ?? [];
-  session.recommendedResources = overallData.improvementTips ?? [];
-  session.status = 'completed';
-  session.completedAt = new Date();
-  session.totalTimeTaken = session.answers.reduce((s, a) => s + (a.timeTaken || 0), 0);
+  const result = {
+    answers: session.answers,
+    overallScore: overallData.overallScore ?? session.calculateOverallScore(),
+    overallFeedback: overallData.improvementTips?.join(' ') ?? '',
+    strengths: overallData.strengths ?? [],
+    areasForImprovement: overallData.weaknesses ?? [],
+    recommendedResources: overallData.improvementTips ?? [],
+    status: 'completed',
+    completedAt: new Date(),
+    totalTimeTaken: session.answers.reduce((s, a) => s + (a.timeTaken || 0), 0),
+  };
 
-  await session.save();
+  // Only the first of two simultaneous requests may finish the session.
+  const completed = await Session.findOneAndUpdate(
+    { _id: session._id, status: { $in: ACTIVE } },
+    result,
+    { new: true, runValidators: true }
+  );
+  if (!completed) {
+    return res.status(200).json({ success: true, session: await Session.findById(session._id) });
+  }
 
   // Update interview status and user's total sessions
   interview.status = 'completed';
@@ -146,14 +197,12 @@ exports.completeSession = async (req, res, next) => {
 
   await User.findByIdAndUpdate(req.user._id, { $inc: { totalSessions: 1 } });
 
-  res.status(200).json({ success: true, session });
+  res.status(200).json({ success: true, session: completed });
 };
 
 // ─── GET /api/sessions ────────────────────────────────────────────
 exports.getMySessions = async (req, res) => {
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 10;
-  const skip = (page - 1) * limit;
+  const { page, limit, skip } = getPagination(req.query);
 
   const [sessions, total] = await Promise.all([
     Session.find({ userId: req.user._id })

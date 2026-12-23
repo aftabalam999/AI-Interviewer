@@ -13,6 +13,7 @@ import {
   Eye, CheckCircle, AlertTriangle, XCircle, Info, RefreshCw
 } from 'lucide-react';
 import { getAdminLogs } from '@/services/admin.service';
+import { downloadCSV } from '@/utils/csv';
 import toast from 'react-hot-toast';
 
 const STATUS_ICONS = {
@@ -98,16 +99,7 @@ export default function AdminLogsPage() {
       JSON.stringify(l.metadata || {})
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' 
-      + [headers.join(','), ...rows.map(e => e.map(val => `"${val.replace(/"/g, '""')}"`).join(','))].join('\n');
-    
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `system_logs_export_${category}_${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCSV(`system_logs_export_${category}_${Date.now()}.csv`, headers, rows);
     toast.success('System logs CSV compiled and downloaded.');
   };
 

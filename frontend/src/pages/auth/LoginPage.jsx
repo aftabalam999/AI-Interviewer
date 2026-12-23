@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { FcGoogle } from 'react-icons/fc';
 
 export default function LoginPage() {

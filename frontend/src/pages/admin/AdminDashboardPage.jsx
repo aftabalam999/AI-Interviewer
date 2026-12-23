@@ -142,9 +142,9 @@ export default function AdminDashboardPage() {
         />
         <StatCard
           icon={DollarSign}
-          label="Estimated Monthly Revenue"
-          value={stats?.totalRevenue ? `$${stats.totalRevenue}` : undefined}
-          sub="Derived billing value"
+          label="Total Revenue"
+          value={stats ? (stats.totalRevenue === null ? '—' : `$${stats.totalRevenue.toFixed(2)}`) : undefined}
+          sub="All-time successful payments"
           color="emerald"
           to="/admin/payments"
         />

@@ -14,7 +14,8 @@ const {
 router.use(protect);
 
 router.post('/upload', upload.single('resume'), uploadResume);
-router.post('/chunk-preview', chunkPreview);      // ← debug: test chunker output
+// Debug only: inspect chunker output
+if (process.env.NODE_ENV !== 'production') router.post('/chunk-preview', chunkPreview);
 router.get('/', getMyResumes);
 router.delete('/:id', deleteResume);
 router.patch('/:id/default', setDefaultResume);

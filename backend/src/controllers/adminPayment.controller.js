@@ -5,88 +5,28 @@
  *  - Paginated transactions, failed payments, and webhook logs list feeds.
  *  - Database stats aggregations for revenue charts, sales count, and failed rates.
  *  - Handles Refunds operations (marking database status refunded and logging refundReason).
- *  - Auto-seeds mock transactions for candidates if database is empty.
  */
 
 const Transaction = require('../models/Transaction.model');
 const WebhookLog  = require('../models/WebhookLog.model');
 const User        = require('../models/User.model');
-const Plan        = require('../models/Plan.model');
 const AppError    = require('../utils/AppError');
+const { audit }   = require('../utils/audit');
+const { toStr, containsFilter, getPagination } = require('../utils/query');
 
-// ─── Self-Healing Mock Transactions Seeding ───────────────────────
-const seedMockPayments = async () => {
-  const count = await Transaction.countDocuments();
-  if (count > 0) return;
-
-  const candidates = await User.find({ role: 'candidate' });
-  if (candidates.length === 0) return; // Wait until users exist
-
-  let plans = await Plan.find();
-  if (plans.length === 0) {
-    // create dummy plan
-    const admin = await User.findOne({ role: { $in: ['admin', 'super_admin'] } });
-    if (!admin) return;
-    const p = await Plan.create({
-      name: 'Starter Plan',
-      price: 19.99,
-      durationDays: 30,
-      credits: 20,
-      postedBy: admin._id,
-    });
-    plans = [p];
-  }
-
-  const mockTx = [];
-  const mockWebhooks = [];
-
-  // Generate 5 mock transaction entries
-  for (let i = 0; i < Math.min(candidates.length, 5); i++) {
-    const user = candidates[i];
-    const plan = plans[i % plans.length];
-    
-    mockTx.push({
-      userId: user._id,
-      planId: plan._id,
-      transactionId: `ch_stripe_${Math.random().toString(36).substring(2, 10).toUpperCase()}`,
-      amount: plan.price - plan.directDiscount,
-      currency: 'USD',
-      status: i === 4 ? 'failed' : i === 3 ? 'refunded' : 'success',
-      paymentMethod: 'card',
-      refundReason: i === 3 ? 'Customer requested cancelation.' : null,
-      refundedAt: i === 3 ? new Date() : null,
-      error: i === 4 ? 'Card declined. Insufficient funds.' : null,
-      createdAt: new Date(Date.now() - i * 24 * 60 * 60 * 1000), // staggered days
-    });
-
-    mockWebhooks.push({
-      provider: 'stripe',
-      eventType: i === 4 ? 'charge.failed' : 'charge.succeeded',
-      payload: { id: `evt_${i}`, type: i === 4 ? 'charge.failed' : 'charge.succeeded', amount: plan.price * 100 },
-      status: 'processed',
-    });
-  }
-
-  if (mockTx.length > 0) {
-    await Transaction.insertMany(mockTx);
-    await WebhookLog.insertMany(mockWebhooks);
-  }
-};
+const STATUSES = ['success', 'failed', 'refunded'];
 
 // ─── GET /api/admin/payments/transactions ──────────────────────────
 exports.getAllTransactions = async (req, res) => {
-  await seedMockPayments();
-
-  const page  = parseInt(req.query.page)  || 1;
-  const limit = parseInt(req.query.limit) || 12;
-  const skip  = (page - 1) * limit;
-  const search = req.query.search || '';
-  const status = req.query.status;
+  const { page, limit, skip } = getPagination(req.query, 12);
+  const search = toStr(req.query.search).trim();
+  // One status or a comma-separated list, e.g. "success,refunded"
+  const statuses = toStr(req.query.status).split(',').filter((s) => STATUSES.includes(s));
 
   const filter = {};
 
-  if (status && status !== 'all') {
-    filter.status = status;
+  if (statuses.length) {
+    filter.status = { $in: statuses };
   }
 
   // Handle Search: transactionId or populate and match user name/email
@@ -95,15 +35,15 @@ exports.getAllTransactions = async (req, res) => {
     // Search candidates by email/name first
     const users = await User.find({
       $or: [
-        { name:  { $regex: search, $options: 'i' } },
-        { email: { $regex: search, $options: 'i' } }
+        { name:  containsFilter(search) },
+        { email: containsFilter(search) }
       ]
     }).select('_id');
     
     userIdsFilter = users.map(u => u._id);
     
     filter.$or = [
-      { transactionId: { $regex: search, $options: 'i' } },
+      { transactionId: containsFilter(search) },
       { userId: { $in: userIdsFilter } }
     ];
   }
@@ -139,7 +79,7 @@ exports.refundTransaction = async (req, res, next) => {
   }
 
   tx.status = 'refunded';
-  tx.refundReason = reason || 'Refund issued by Admin.';
+  tx.refundReason = toStr(reason).trim() || 'Refund issued by Admin.';
   tx.refundedAt  = new Date();
   await tx.save();
 
@@ -150,9 +90,16 @@ exports.refundTransaction = async (req, res, next) => {
     await user.save();
   }
 
+  await audit(req, {
+    category: 'payment', action: 'transaction_refunded',
+    details: `${req.admin.email} marked ${tx.transactionId} as refunded.`,
+    metadata: { transactionId: tx.transactionId, amount: tx.amount, reason: tx.refundReason },
+  });
+
+  // No payment provider is connected, so no money is moved here.
   res.status(200).json({
     success: true,
-    message: 'Refund successfully completed and processed. Premium status revoked.',
+    message: 'Transaction marked as refunded and premium status revoked. Send the money back in your payment provider.',
     transaction: tx,
   });
 };
@@ -191,9 +138,7 @@ exports.getPaymentStats = async (req, res) => {
 
 // ─── GET /api/admin/payments/webhooks ──────────────────────────────
 exports.getWebhookLogs = async (req, res) => {
-  const page  = parseInt(req.query.page)  || 1;
-  const limit = parseInt(req.query.limit) || 12;
-  const skip  = (page - 1) * limit;
+  const { page, limit, skip } = getPagination(req.query, 12);
 
   const [logs, total] = await Promise.all([
     WebhookLog.find().sort('-createdAt').skip(skip).limit(limit),

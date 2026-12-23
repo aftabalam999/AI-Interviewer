@@ -6,7 +6,37 @@
  */
 
 const SystemSetting = require('../models/SystemSetting.model');
-const AppError      = require('../utils/AppError');
+const { audit }     = require('../utils/audit');
+
+// Stored secrets never leave the server. The panel shows this mask instead, and
+// sending the mask back means "keep the current value".
+const MASK = '********';
+const SECRET_PATHS = [
+  'security.apiKeys.groq',
+  'security.apiKeys.stripe',
+  'storage.cloudinary.apiKey',
+  'storage.cloudinary.apiSecret',
+  'storage.aws.accessKey',
+  'storage.aws.secretKey',
+];
+
+const maskSecrets = (settings) => {
+  const masked = settings.toObject();
+  for (const path of SECRET_PATHS) {
+    const keys = path.split('.');
+    const last = keys.pop();
+    const parent = keys.reduce((obj, key) => obj?.[key], masked);
+    if (parent?.[last]) parent[last] = MASK;
+  }
+  return masked;
+};
+
+const isNewSecret = (value) => typeof value === 'string' && value !== MASK;
+
+const numberOr = (value, fallback) => {
+  const num = Number(value);
+  return value !== '' && value !== null && Number.isFinite(num) ? num : fallback;
+};
 
 // Fetch settings (with auto-seed fallback)
 const getOrCreateSettings = async () => {
@@ -49,7 +79,7 @@ const getOrCreateSettings = async () => {
 // ─── GET /api/admin/settings ───────────────────────────────────────
 exports.getSettings = async (req, res) => {
   const settings = await getOrCreateSettings();
-  res.status(200).json({ success: true, settings });
+  res.status(200).json({ success: true, settings: maskSecrets(settings) });
 };
 
 // ─── PATCH /api/admin/settings ─────────────────────────────────────
@@ -77,8 +107,8 @@ exports.saveSettings = async (req, res) => {
   if (security) {
     if (security.jwtExpiry !== undefined) settings.security.jwtExpiry = security.jwtExpiry;
     if (security.apiKeys) {
-      if (security.apiKeys.groq !== undefined)      settings.security.apiKeys.groq      = security.apiKeys.groq;
-      if (security.apiKeys.stripe !== undefined)    settings.security.apiKeys.groq      = security.apiKeys.stripe;
+      if (isNewSecret(security.apiKeys.groq))      settings.security.apiKeys.groq      = security.apiKeys.groq;
+      if (isNewSecret(security.apiKeys.stripe))    settings.security.apiKeys.stripe    = security.apiKeys.stripe;
     }
     if (security.rateLimits) {
       if (security.rateLimits.windowMs !== undefined)    settings.security.rateLimits.windowMs    = security.rateLimits.windowMs;
@@ -89,7 +119,7 @@ exports.saveSettings = async (req, res) => {
   // Merge AI parameters
   if (ai) {
     if (ai.model !== undefined)       settings.ai.model       = ai.model;
-    if (ai.temperature !== undefined) settings.ai.temperature = parseFloat(ai.temperature) || 0.5;
+    if (ai.temperature !== undefined) settings.ai.temperature = numberOr(ai.temperature, 0.5);
     if (ai.maxTokens !== undefined)   settings.ai.maxTokens   = parseInt(ai.maxTokens) || 1024;
   }
 
@@ -98,26 +128,25 @@ exports.saveSettings = async (req, res) => {
     if (storage.provider !== undefined) settings.storage.provider = storage.provider;
     if (storage.cloudinary) {
       if (storage.cloudinary.cloudName !== undefined) settings.storage.cloudinary.cloudName = storage.cloudinary.cloudName;
-      if (storage.cloudinary.apiKey !== undefined)    settings.storage.cloudinary.apiKey    = storage.cloudinary.apiKey;
-      if (storage.cloudinary.apiSecret !== undefined) settings.storage.cloudinary.apiSecret = storage.cloudinary.apiSecret;
+      if (isNewSecret(storage.cloudinary.apiKey))    settings.storage.cloudinary.apiKey    = storage.cloudinary.apiKey;
+      if (isNewSecret(storage.cloudinary.apiSecret)) settings.storage.cloudinary.apiSecret = storage.cloudinary.apiSecret;
     }
     if (storage.aws) {
       if (storage.aws.bucket !== undefined)    settings.storage.aws.bucket    = storage.aws.bucket;
       if (storage.aws.region !== undefined)    settings.storage.aws.region    = storage.aws.region;
-      if (storage.aws.accessKey !== undefined) settings.storage.aws.accessKey = storage.aws.accessKey;
-      if (storage.aws.secretKey !== undefined) settings.storage.aws.secretKey = storage.aws.secretKey;
+      if (isNewSecret(storage.aws.accessKey)) settings.storage.aws.accessKey = storage.aws.accessKey;
+      if (isNewSecret(storage.aws.secretKey)) settings.storage.aws.secretKey = storage.aws.secretKey;
     }
   }
 
   // Merge Feature Flags
   if (featureFlags) {
-    if (featureFlags.enableJobs !== undefined)    settings.featureFlags.enableJobs    = featureFlags.enableJobs;
-    if (featureFlags.enableScraper !== undefined) settings.featureFlags.enableScraper = featureFlags.enableScraper;
     if (featureFlags.enableATS !== undefined)     settings.featureFlags.enableATS     = featureFlags.enableATS;
     if (featureFlags.enableCoach !== undefined)   settings.featureFlags.enableCoach   = featureFlags.enableCoach;
   }
 
   await settings.save();
+  await audit(req, { action: 'settings_updated', details: `${req.admin.email} updated the system settings.` });
 
-  res.status(200).json({ success: true, settings });
+  res.status(200).json({ success: true, settings: maskSecrets(settings) });
 };

@@ -9,6 +9,7 @@
 const Plan      = require('../models/Plan.model');
 const User      = require('../models/User.model');
 const AppError  = require('../utils/AppError');
+const { getPagination } = require('../utils/query');
 
 // ─── POST /api/admin/plans ─────────────────────────────────────────
 exports.createPlan = async (req, res, next) => {
@@ -35,9 +36,7 @@ exports.createPlan = async (req, res, next) => {
 
 // ─── GET /api/admin/plans ──────────────────────────────────────────
 exports.getAllPlans = async (req, res) => {
-  const page  = parseInt(req.query.page)  || 1;
-  const limit = parseInt(req.query.limit) || 10;
-  const skip  = (page - 1) * limit;
+  const { page, limit, skip } = getPagination(req.query);
 
   // Supports filtering out archived plans unless requested
   const filter = { isArchived: false };
