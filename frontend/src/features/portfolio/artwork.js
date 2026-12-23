@@ -1,44 +1,81 @@
 /**
- * artwork.js — draws an abstract picture from a name. The same name always gives
- * the same picture and different names give different ones, so every website has
- * its own artwork.
+ * artwork.js — drawings for the covers of projects, one kind for every theme.
+ * The same text always gives the same drawing, and another text a different one.
  */
 
-/** A repeatable random generator (mulberry32) that starts from a text. */
+import { mix } from './colors.js';
+
 const randomFrom = (text) => {
-  let seed = 7;
-  for (const char of text) seed = (Math.imul(seed, 31) + char.codePointAt(0)) | 0;
+  let state = [...text].reduce((h, c) => Math.imul(h ^ c.codePointAt(0), 16777619), 2166136261);
   return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 };
 
-// Shapes on a tile of 40 by 40
-const SHAPES = [
-  '<path d="M0 0h40a40 40 0 0 1-40 40z"/>',
-  '<path d="M0 0a40 40 0 0 0 40 40V0z"/>',
-  '<path d="M0 40a20 20 0 0 1 40 0z"/>',
-  '<circle cx="20" cy="20" r="20"/>',
-  '<circle cx="20" cy="20" r="9"/>',
-  '<path d="M0 0 40 40H0z"/>',
-  '<path d="M0 0h40v20H0z"/>',
-  '<path d="M0 4h40v5H0zM0 18h40v5H0zM0 32h40v5H0z"/>',
-];
+const svg = (attributes, shapes) =>
+  `<svg class="art" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice" ${attributes} aria-hidden="true">${shapes.join('')}</svg>`;
 
-export const artwork = (text, colors, columns, rows, className) => {
+const LINES = 44;
+
+/** A ribbon of fine lines. */
+export const ribbon = (text, from, to) => {
   const random = randomFrom(text);
-  const pick = (list) => list[Math.floor(random() * list.length)];
-  const tiles = [];
-  for (let y = 0; y < rows; y += 1) {
-    for (let x = 0; x < columns; x += 1) {
-      const back = pick(colors);
-      const front = pick(colors.filter((c) => c !== back));
-      const turn = Math.floor(random() * 4) * 90;
-      tiles.push(`  <g transform="translate(${x * 40} ${y * 40})"><path fill="${back}" d="M0 0h41v41H0z"/><g fill="${front}" transform="rotate(${turn} 20 20) translate(-.3 -.3) scale(1.015)">${pick(SHAPES)}</g></g>`);
+  // Two curves; the lines between them turn from one into the other
+  const curve = (spread) => Array.from({ length: 5 }, (_, i) => [i * 220 - 40, 250 + (random() - 0.5) * spread]);
+  const first = curve(620);
+  const last = curve(620);
+  const lines = Array.from({ length: LINES }, (_, n) => {
+    const part = n / (LINES - 1);
+    const at = first.map(([x, y], i) => [x, Math.round(y + (last[i][1] - y) * part)]);
+    const path = at.slice(1).map(([x, y], i) => `C${x - 110} ${at[i][1]} ${x - 110} ${y} ${x} ${y}`).join('');
+    return `<path d="M${at[0].join(' ')}${path}" stroke="${mix(from, part, to)}"/>`;
+  });
+  return svg('fill="none" stroke-width="1.5"', lines);
+};
+
+/** Glossy balls of colour, large and small. */
+export const spheres = (text, colors) => {
+  const random = randomFrom(text);
+  const balls = Array.from({ length: 7 }, (_, i) => {
+    const size = Math.round(300 / (i + 1.1) + 34 + random() * 40);
+    const [x, y] = [Math.round(random() * 100), Math.round(random() * 100)];
+    const color = colors[i % colors.length];
+    return `<i style="left:${x}%;top:${y}%;width:${size}px;background:radial-gradient(circle at 32% 26%,${mix(color, 0.85)},${color} 46%,${mix(color, 0.55, '#08080a')})"></i>`;
+  });
+  return `<div class="art" aria-hidden="true">${balls.join('')}</div>`;
+};
+
+/** Height lines of a landscape, like on a map. */
+export const contours = (text, from, to) => {
+  const random = randomFrom(text);
+  const [x, y] = [240 + random() * 320, 170 + random() * 160];
+  const waves = Array.from({ length: 4 }, (_, i) => [i + 2, random() * 6.28, (random() * 0.3 + 0.2) / (i + 1.8)]);
+  const rings = Array.from({ length: 24 }, (_, n) => {
+    const points = Array.from({ length: 72 }, (__, k) => {
+      const angle = (k / 72) * Math.PI * 2;
+      const bend = waves.reduce((sum, [times, start, amount]) => sum + Math.sin(angle * times + start + n * 0.09) * amount, 1);
+      const radius = (14 + n * 23) * bend;
+      return `${Math.round(x + Math.cos(angle) * radius)} ${Math.round(y + Math.sin(angle) * radius)}`;
+    });
+    return `<path d="M${points.join('L')}Z" stroke="${mix(from, n / 23, to)}"/>`;
+  });
+  return svg('fill="none" stroke-width="1.4" stroke-linejoin="round"', rings);
+};
+
+/** Printed dots that swell and shrink. */
+export const halftone = (text, color) => {
+  const random = randomFrom(text);
+  const [a, b, c] = [random() * 6, random() * 6, random() * 0.9 + 0.5];
+  const dots = [];
+  for (let row = 0; row < 16; row += 1) {
+    for (let column = 0; column < 25; column += 1) {
+      const wave = Math.sin(column * 0.27 * c + a) + Math.cos(row * 0.36 + b + column * 0.12);
+      const radius = Math.max(0, (wave + 1.1) * 6.4).toFixed(1);
+      if (radius > 1) dots.push(`<circle cx="${column * 33 + (row % 2) * 16}" cy="${row * 33 + 4}" r="${radius}"/>`);
     }
   }
-  return `<svg class="${className}" viewBox="0 0 ${columns * 40} ${rows * 40}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">\n${tiles.join('\n')}\n</svg>`;
+  return svg(`fill="${color}"`, dots);
 };

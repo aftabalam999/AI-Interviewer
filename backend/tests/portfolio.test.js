@@ -28,8 +28,8 @@ test('a new portfolio is private and hides the phone number', () => {
 test('the first look fits the profession and differs between people', () => {
   const look = (fullName, headline) => pickLook(cleanContent({ fullName, headline }));
   expect(look('Asha', 'Graphic Designer')).toEqual(look('Asha', 'Graphic Designer'));
-  expect(['studio', 'poster', 'swiss']).toContain(look('Asha', 'Graphic Designer').theme);
-  expect(look('Asha', '').theme).not.toBe('manual');
+  expect(['velvet', 'pulse', 'prism']).toContain(look('Asha', 'Graphic Designer').theme);
+  expect(['velvet', 'prism']).toContain(look('Asha', '').theme);
   const looks = new Set(Array.from({ length: 60 }, (_, i) => JSON.stringify(look(`Person ${i}`, 'Software Engineer'))));
   expect(looks.size).toBeGreaterThan(12);
   expect(THEMES).toContain(look('Asha', 'Software Engineer').theme);

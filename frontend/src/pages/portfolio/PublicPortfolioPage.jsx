@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { portfolioAPI } from '@/services/api';
 import { buildSite } from '@/features/portfolio/buildSite';
+import { startMotion } from '@/features/portfolio/motion';
 
 // A shadow root keeps the website's styles and ours apart
 function Website({ portfolio }) {
@@ -17,7 +18,12 @@ function Website({ portfolio }) {
     link.rel = 'stylesheet';
     link.href = fonts;
     document.head.append(link);
-    return () => link.remove();
+
+    const stop = startMotion(root.querySelector('.site'));
+    return () => {
+      stop();
+      link.remove();
+    };
   }, [portfolio]);
   return <div ref={host} />;
 }
