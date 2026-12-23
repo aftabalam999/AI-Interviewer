@@ -4,8 +4,6 @@ const { parseResumeAndJD } = require('../services/ai.service');
 const { extractResumeText } = require('../services/textExtraction.service');
 const { deleteResumeFiles } = require('../services/resumeStorage.service');
 const logger = require('../config/logger');
-const { chunkResumeAndJD, estimateTokens } = require('../services/chunking.service');
-const { normalizeText } = require('../utils/normalizer');
 
 
 const MAX_RESUMES = 20;
@@ -133,36 +131,3 @@ exports.parseResume = async (req, res, next) => {
     return next(new AppError('AI could not parse the resume right now. Please try again.', 502));
   }
 };
-
-// ─── POST /api/resumes/chunk-preview ──────────────────────────────
-// Debug endpoint: run semantic chunker on raw text, view metadata-tagged output
-exports.chunkPreview = async (req, res, next) => {
-  const { resumeText = '', jobDescription = '' } = req.body;
-
-  if (typeof resumeText !== 'string' || typeof jobDescription !== 'string' || (!resumeText.trim() && !jobDescription.trim())) {
-    return next(new AppError('Provide at least one of resumeText or jobDescription.', 400));
-  }
-
-  const chunks = chunkResumeAndJD(resumeText, jobDescription);
-
-  const enriched = chunks.map((chunk, i) => ({
-    index:             i,
-    content:           chunk.content,
-    normalizedContent: normalizeText(chunk.content),
-    metadata:          chunk.metadata,
-    estimatedTokens:   estimateTokens(chunk.content),
-    charCount:         chunk.content.length,
-  }));
-
-  const summary = {
-    totalChunks:       enriched.length,
-    resumeChunks:      enriched.filter((c) => c.metadata.type === 'resume').length,
-    jdChunks:          enriched.filter((c) => c.metadata.type === 'job_description').length,
-    sectionsFound:     [...new Set(enriched.map((c) => c.metadata.section))],
-    avgTokensPerChunk: Math.round(enriched.reduce((s, c) => s + c.estimatedTokens, 0) / (enriched.length || 1)),
-    maxTokensInChunk:  Math.max(0, ...enriched.map((c) => c.estimatedTokens)),
-  };
-
-  res.status(200).json({ success: true, summary, chunks: enriched });
-};
-

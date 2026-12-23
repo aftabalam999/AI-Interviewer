@@ -30,6 +30,7 @@ The project also includes a separate administrator console for managing users, i
 - Upload and manage resumes
 - Parse resume content with AI
 - Build a resume from four templates, or import an uploaded one, edit it with a live preview and download it as PDF
+- Turn a resume into a website with three themes: edit it with a live preview, publish it under a public link, or view and download its HTML and CSS
 - Create interviews from a job title, job description, experience level, question types, question count, and optional resume
 - Generate technical, behavioral, situational, HR, and culture-fit questions
 - Run an interview session with real-time Socket.IO follow-up responses
@@ -95,7 +96,6 @@ The retrieval layer uses a custom section-aware chunker and OpenAI embeddings. T
 - Recharts
 - Lucide React and React Icons
 - Socket.IO client
-- React Markdown
 
 ## Repository structure
 
@@ -240,25 +240,23 @@ All API routes are prefixed with `/api`.
 | `GET` | `/auth/google/callback` | Google OAuth callback |
 | `POST` | `/auth/refresh` | Refresh a candidate token |
 | `GET` | `/auth/me` | Current candidate |
-| `POST` | `/auth/logout` | Candidate logout |
 
 ### Candidate APIs
 
 | Area | Endpoints |
 |---|---|
-| Users | `GET /users/profile`, `PUT /users/profile`, `GET /users/dashboard` |
+| Users | `PUT /users/profile`, `GET /users/dashboard` |
 | Resumes | `POST /resumes/upload`, `GET /resumes`, `DELETE /resumes/:id`, `PATCH /resumes/:id/default`, `POST /resumes/:id/parse` |
 | Resume builder | `GET /resume-builder`, `POST /resume-builder`, `GET /resume-builder/:id`, `PUT /resume-builder/:id`, `DELETE /resume-builder/:id` |
+| Portfolios | `GET /portfolios`, `POST /portfolios`, `GET /portfolios/:id`, `PUT /portfolios/:id`, `DELETE /portfolios/:id`; public without login: `GET /portfolios/public/:slug` |
 | Interviews | `GET /interviews`, `POST /interviews`, `GET /interviews/:id`, `POST /interviews/:id/generate`, `DELETE /interviews/:id` |
 | Sessions | `GET /sessions`, `POST /sessions/start`, `GET /sessions/:id`, `POST /sessions/:id/answer`, `POST /sessions/:id/complete` |
-
-`POST /resumes/chunk-preview` is a development/debug endpoint for inspecting chunking output.
 
 ### Admin APIs
 
 Admin routes are prefixed with `/api/admin` and use separate admin authentication:
 
-- `/admin/auth/*` — admin logout, refresh, and current-admin lookup
+- `/admin/auth/*` — admin token refresh, and current-admin lookup
 - `/admin/stats`
 - `/admin/users`
 - `/admin/interviews`
@@ -274,7 +272,7 @@ Individual write and destructive operations are protected by admin permissions; 
 
 ### Candidate routes
 
-`/`, `/login`, `/register`, `/auth/callback`, `/dashboard`, `/interviews`, `/interviews/new`, `/interviews/:id/session`, `/sessions`, `/sessions/:id/results`, `/resumes`, `/resume-builder`, `/resume-builder/:id`, `/profile`
+`/`, `/login`, `/register`, `/auth/callback`, `/dashboard`, `/interviews`, `/interviews/new`, `/interviews/:id/session`, `/sessions`, `/sessions/:id/results`, `/resumes`, `/resume-builder`, `/resume-builder/:id`, `/portfolio`, `/portfolio/:id`, `/profile`; public portfolios: `/p/:slug`
 
 ### Admin routes
 
@@ -310,10 +308,11 @@ Individual write and destructive operations are protected by admin permissions; 
 | `npm run build` | Create a production bundle |
 | `npm run preview` | Preview the production bundle |
 | `npm run lint` | Run ESLint |
+| `npm test` | Run the unit tests |
 
 ## CI and production monitoring
 
-- **CI** (`.github/workflows/ci.yml`) runs the backend tests and the frontend build on every pull request and on pushes to `main` and `development`.
+- **CI** (`.github/workflows/ci.yml`) runs the backend tests and the frontend lint, tests and build on every pull request and on pushes to `main` and `development`.
 - **Production check** (`.github/workflows/production-check.yml`) tests the live site every 30 minutes, after backend changes reach `main`, and on demand from the Actions tab. It covers the frontend, API, database, CORS, Google sign-in and the live interview socket. When something fails it opens a GitHub issue labelled `production-down`, and closes it once everything works again.
 
 Set the repository variables `PROD_API_URL` and `PROD_WEB_URL` if the production addresses change. Run the same check locally with `node .github/scripts/check-production.mjs`.
@@ -327,7 +326,6 @@ Set the repository variables `PROD_API_URL` and `PROD_WEB_URL` if the production
 - Interviews support between 3 and 20 questions.
 - RAG embeddings are held in memory and are not persisted to a vector database.
 - If embedding generation is unavailable, the RAG service can fall back to raw resume/job-description context.
-- The chunk-preview route is only available outside production.
 - Admins and other staff can only sign in with Google. Changing `ADMIN_EMAIL` does not demote the previous super admin; do that on the Users page.
 
 ## Security

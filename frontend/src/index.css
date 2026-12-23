@@ -70,9 +70,6 @@
     @apply bg-surface-card border border-surface-border rounded-2xl shadow-card;
   }
 
-  .card-glass {
-    @apply bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl shadow-card;
-  }
 
   .card-hover {
     @apply card hover:border-brand-500/50 hover:shadow-brand transition-all duration-300 cursor-pointer;
@@ -141,8 +138,4 @@
     @apply h-full rounded-full bg-gradient-to-r from-brand-600 to-brand-400 transition-all duration-500;
   }
 
-  /* ── Section Divider ─────────────────────────────── */
-  .divider {
-    @apply border-t border-surface-border my-6;
-  }
 }

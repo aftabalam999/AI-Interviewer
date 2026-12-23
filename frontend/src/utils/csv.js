@@ -10,7 +10,7 @@ const toCell = (value) => {
   return `"${safe.replace(/"/g, '""')}"`;
 };
 
-export const toCSV = (headers, rows) =>
+const toCSV = (headers, rows) =>
   [headers, ...rows].map((row) => row.map(toCell).join(',')).join('\n');
 
 export const downloadCSV = (filename, headers, rows) => {

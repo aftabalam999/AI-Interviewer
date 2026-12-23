@@ -7,7 +7,6 @@ const answerSchema = new mongoose.Schema({
   },
   questionText: { type: String },
   answerText: { type: String, default: '' },
-  answerAudio: { type: String, default: null }, // Cloudinary URL
   timeTaken: { type: Number, default: 0 },      // in seconds
   aiFeedback: { type: String, default: null },
   aiScore: { type: Number, min: 0, max: 10, default: null },

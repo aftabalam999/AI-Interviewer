@@ -4,6 +4,7 @@
  */
 
 import { Document, Page, View, Text, Link } from '@react-pdf/renderer';
+import { dateRange, hasText as has, joinText as join, toLines as lines, toUrl } from '@/utils/resumeText';
 import { SANS, SERIF } from './fonts';
 
 const THEMES = {
@@ -14,16 +15,6 @@ const THEMES = {
 };
 
 const MUTED = '#4b5563';
-const has = (...values) => values.some((v) => v?.trim());
-const join = (values, separator) => values.filter((v) => v?.trim()).join(separator);
-const lines = (text) => (text || '').split('\n').map((l) => l.replace(/^\s*[•●▪◦*–-]\s+/, '').trim()).filter(Boolean);
-
-const toUrl = (value) => {
-  const url = value.trim();
-  if (/^https?:\/\//i.test(url)) return url;
-  return /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(url) ? `https://${url}` : null;
-};
-
 function Bullets({ text }) {
   return lines(text).map((line, i) => (
     <View key={i} style={{ flexDirection: 'row', marginTop: 2 }}>
@@ -72,8 +63,6 @@ function Entry({ title, subtitle, dates, description, theme, first }) {
     </View>
   );
 }
-
-const dateRange = (item) => join([item.startDate, item.endDate], ' – ');
 
 function MainSections({ content, skipSkills, ...look }) {
   const { theme } = look;

@@ -1,75 +1,34 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Download, Loader2, MessageSquarePlus, Save } from 'lucide-react';
+import { ArrowLeft, Download, Loader2, MessageSquarePlus, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { builtResumeAPI, resumeAPI } from '@/services/api';
+import SaveStatus from '@/components/SaveStatus';
+import useAutosave from '@/hooks/useAutosave';
 import ContentForm from '@/features/resume-builder/ContentForm';
 import PdfPreview from '@/features/resume-builder/PdfPreview';
 import { COLORS, TEMPLATES } from '@/features/resume-builder/templates';
 
-// Rare enough to stay far below the API rate limit during a long edit
-const AUTOSAVE_MS = 20_000;
+const load = async (id) => {
+  const { title, template, accentColor, content } = (await builtResumeAPI.getById(id)).data.resume;
+  return { title, template, accentColor, content };
+};
 
 export default function ResumeEditorPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [resume, setResume] = useState(null);
-  const [saveState, setSaveState] = useState('saved'); // 'saved' | 'unsaved' | 'saving'
   const [working, setWorking] = useState(null); // 'download' | 'interview'
   const [tab, setTab] = useState('edit'); // small screens show one side at a time
 
-  const latest = useRef(null);  // what is on screen
-  const savedAs = useRef(null); // what the server has
-
-  useEffect(() => {
-    builtResumeAPI.getById(id)
-      .then(({ data: { resume: r } }) => {
-        const loaded = { title: r.title, template: r.template, accentColor: r.accentColor, content: r.content };
-        latest.current = loaded;
-        savedAs.current = loaded;
-        setResume(loaded);
-      })
-      .catch((err) => {
-        toast.error(err.response?.data?.message || 'Failed to open the resume');
-        navigate('/resume-builder', { replace: true });
-      });
-  }, [id, navigate]);
-
-  const change = (update) => {
-    const next = { ...latest.current, ...update(latest.current) };
-    latest.current = next;
-    setResume(next);
-    setSaveState('unsaved');
-  };
-
-  const save = useCallback(async () => {
-    const snapshot = latest.current;
-    if (!snapshot || snapshot === savedAs.current) return true;
-    setSaveState('saving');
-    try {
-      await builtResumeAPI.update(id, snapshot);
-      savedAs.current = snapshot;
-      setSaveState(latest.current === snapshot ? 'saved' : 'unsaved');
-      return true;
-    } catch (err) {
-      setSaveState('unsaved');
-      toast.error(err.response?.data?.message || 'Could not save. Your changes are still on this page.', { id: 'save-error' });
-      return false;
-    }
-  }, [id]);
-
-  useEffect(() => {
-    const timer = setInterval(save, AUTOSAVE_MS);
-    const warn = (event) => {
-      if (latest.current !== savedAs.current) event.preventDefault();
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('beforeunload', warn);
-      save(); // leaving for another page of the app
-    };
-  }, [save]);
+  const { record: resume, change, save, saveState, latest } = useAutosave({
+    id,
+    load,
+    save: builtResumeAPI.update,
+    onLoadError: (err) => {
+      toast.error(err.response?.data?.message || 'Failed to open the resume');
+      navigate('/resume-builder', { replace: true });
+    },
+  });
 
   const makeFile = async () => {
     const { createPdf } = await import('@/features/resume-builder/renderPdf');
@@ -124,15 +83,12 @@ export default function ResumeEditorPage() {
           <Link to="/resume-builder" className="btn-ghost p-2" aria-label="Back to Resume Builder"><ArrowLeft className="w-4 h-4" /></Link>
           <input
             value={resume.title}
-            onChange={(e) => change(() => ({ title: e.target.value }))}
+            onChange={(e) => change({ title: e.target.value })}
             maxLength={100}
             aria-label="Resume title"
             className="form-input font-semibold max-w-md"
           />
-          <span className="text-xs text-slate-500 whitespace-nowrap" role="status">
-            {saveState === 'saved' ? <span className="inline-flex items-center gap-1"><Check className="w-3 h-3" /> Saved</span>
-              : saveState === 'saving' ? 'Saving...' : 'Not saved yet'}
-          </span>
+          <SaveStatus state={saveState} />
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={save} disabled={saveState !== 'unsaved'} className="btn-secondary disabled:opacity-40"><Save className="w-4 h-4" /> Save</button>
@@ -150,7 +106,7 @@ export default function ResumeEditorPage() {
           {TEMPLATES.map((t) => (
             <button
               key={t.id}
-              onClick={() => change(() => ({ template: t.id }))}
+              onClick={() => change({ template: t.id })}
               aria-pressed={resume.template === t.id}
               title={t.desc}
               className={`px-3 py-1.5 rounded-lg text-sm border transition-colors ${resume.template === t.id
@@ -164,7 +120,7 @@ export default function ResumeEditorPage() {
           {COLORS.map((color) => (
             <button
               key={color}
-              onClick={() => change(() => ({ accentColor: color }))}
+              onClick={() => change({ accentColor: color })}
               aria-label={`Colour ${color}`}
               aria-pressed={resume.accentColor === color}
               style={{ backgroundColor: color }}

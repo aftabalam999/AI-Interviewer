@@ -2,7 +2,6 @@
  * controllers/adminAuth.controller.js
  *
  * Handles admin-specific authentication:
- *   POST /api/admin/auth/logout  — clears session (stateless JWT, client clears token)
  *   POST /api/admin/auth/refresh — issues new access token from refresh token
  *   GET  /api/admin/auth/me      — returns current admin profile
  *
@@ -15,13 +14,6 @@ const AppError = require('../utils/AppError');
 const { generateAccessToken } = require('../utils/jwt.utils');
 const { ADMIN_ROLES, getRolePermissions } = require('../middleware/rbac');
 
-
-// ─── POST /api/admin/auth/logout ─────────────────────────────────
-// JWT is stateless — client simply discards the token.
-// This endpoint exists for audit logging and future token blocklist support.
-exports.adminLogout = async (req, res) => {
-  res.status(200).json({ success: true, message: 'Admin logged out successfully.' });
-};
 
 // ─── POST /api/admin/auth/refresh ────────────────────────────────
 exports.adminRefreshToken = async (req, res, next) => {

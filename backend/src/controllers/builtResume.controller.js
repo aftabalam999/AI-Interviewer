@@ -1,10 +1,7 @@
 const BuiltResume = require('../models/BuiltResume.model');
-const Resume = require('../models/Resume.model');
 const AppError = require('../utils/AppError');
-const logger = require('../config/logger');
 const { toStr } = require('../utils/query');
-const { extractResumeContent } = require('../services/ai.service');
-const { MAX_RESUME_CHARS } = require('../services/textExtraction.service');
+const { importUploadedResume } = require('../services/resumeImport.service');
 const { cleanContent } = require('../services/resumeContent.service');
 
 const MAX_PER_USER = 20;
@@ -42,20 +39,9 @@ exports.create = async (req, res, next) => {
   let truncated = false;
 
   if (req.body.resumeId) {
-    const source = await Resume.findOne({ _id: String(req.body.resumeId), userId: req.user._id });
-    if (!source) return next(new AppError('Resume not found.', 404));
-    if (!source.extractedText) {
-      return next(new AppError('This file has no readable text. Upload a PDF or Word file that is not a scan.', 400));
-    }
-
-    try {
-      content = await extractResumeContent(source.extractedText);
-    } catch (err) {
-      logger.error(`Resume import failed: ${err.message}`);
-      return next(new AppError('AI could not read the resume right now. Please try again.', 502));
-    }
-    title = source.originalName.replace(/\.[^.]+$/, '') || title;
-    truncated = source.extractedText.length >= MAX_RESUME_CHARS;
+    const imported = await importUploadedResume(req.body.resumeId, req.user._id);
+    ({ content, truncated } = imported);
+    title = imported.title || title;
   }
 
   const resume = await BuiltResume.create({

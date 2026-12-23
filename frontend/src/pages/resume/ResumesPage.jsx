@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Upload, FileText, Trash2, Star, Loader2, CheckCircle,
   AlertCircle, ExternalLink, ChevronDown, ChevronUp,
-  Cpu, Briefcase, Code2, GraduationCap, RefreshCw, X,
+  Cpu, Globe, Briefcase, Code2, GraduationCap, RefreshCw, X,
 } from 'lucide-react';
 import { resumeAPI } from '@/services/api';
 import toast from 'react-hot-toast';
@@ -424,6 +424,11 @@ export default function ResumesPage() {
                         >
                           {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                         </button>
+                      )}
+                      {resume.parseStatus === 'parsed' && (
+                        <Link to="/portfolio" state={{ resumeId: resume._id }} className="btn-ghost p-2 text-brand-400" title="Create portfolio website" aria-label="Create portfolio website">
+                          <Globe className="w-4 h-4" />
+                        </Link>
                       )}
                       <a href={`https://docs.google.com/viewer?url=${encodeURIComponent(resume.fileUrl)}`} target="_blank" rel="noreferrer"
                         className="btn-ghost p-2" title="View file">

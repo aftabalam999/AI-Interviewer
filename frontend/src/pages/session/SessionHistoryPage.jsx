@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { History, Clock, ChevronRight, Building2, Trophy } from 'lucide-react';
+import { History, Clock, ChevronRight, Building2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { sessionAPI } from '@/services/api';
 

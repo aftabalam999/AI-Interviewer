@@ -60,7 +60,7 @@ const checks = {
   },
 
   'Protected data needs a login': async () => {
-    const res = await request(`${API}/api/users/profile`);
+    const res = await request(`${API}/api/users/dashboard`);
     assert(res.status === 401, `returned HTTP ${res.status} instead of 401`);
     if ('stack' in await res.json()) {
       warnings.push('The backend shows internal error details. Set NODE_ENV=production on Render.');

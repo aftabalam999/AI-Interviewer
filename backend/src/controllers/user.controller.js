@@ -1,14 +1,6 @@
 const User = require('../models/User.model');
 const Session = require('../models/Session.model');
 
-// ─── GET /api/users/profile ───────────────────────────────────────
-exports.getProfile = async (req, res) => {
-  const user = await User.findById(req.user._id)
-    .populate({ path: 'resumes', select: 'fileName originalName isDefault parseStatus createdAt' });
-
-  res.status(200).json({ success: true, user });
-};
-
 // ─── PUT /api/users/profile ───────────────────────────────────────
 exports.updateProfile = async (req, res) => {
   const { name, avatar } = req.body;

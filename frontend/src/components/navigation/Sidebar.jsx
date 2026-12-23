@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { clsx } from 'clsx';
 import {
   BrainCircuit, LayoutDashboard, MessageSquarePlus,
-  ClipboardList, FileText, FilePen, History, User, LogOut, X
+  ClipboardList, FileText, FilePen, Globe, History, User, LogOut, X
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import toast from 'react-hot-toast';
@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { to: '/sessions',    icon: History,            label: 'History' },
   { to: '/resumes',     icon: FileText,           label: 'Resumes' },
   { to: '/resume-builder', icon: FilePen,         label: 'Resume Builder' },
+  { to: '/portfolio',   icon: Globe,              label: 'Portfolio' },
   { to: '/profile',     icon: User,               label: 'Profile' },
 ];
 

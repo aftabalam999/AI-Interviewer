@@ -136,8 +136,3 @@ exports.getMe = async (req, res) => {
   const user = await User.findById(req.user._id);
   res.status(200).json({ success: true, user });
 };
-
-// ─── POST /api/auth/logout ────────────────────────────────────────
-exports.logout = async (req, res) => {
-  res.status(200).json({ success: true, message: 'Logged out successfully.' });
-};

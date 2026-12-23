@@ -81,6 +81,3 @@ exports.requireSuperAdmin = (req, res, next) => {
   }
   next();
 };
-
-// ─── isAdminRole helper (utility, not middleware) ─────────────────
-exports.isAdminRole = (role) => ADMIN_ROLES.includes(role);
