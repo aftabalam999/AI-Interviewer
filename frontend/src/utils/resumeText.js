@@ -15,7 +15,11 @@ export const toLines = (text) =>
 export const toUrl = (value) => {
   const url = (value || '').trim();
   if (/^https?:\/\//i.test(url)) return url;
-  return /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(url) ? `https://${url}` : null;
+  return /^[\w-]+(\.[\w-]+)+([/?#]\S*)?$/.test(url) ? `https://${url}` : null;
 };
 
 export const dateRange = (item) => joinText([item.startDate, item.endDate], ' – ');
+
+/** "React, AWS (EC2, S3)" → ["React", "AWS (EC2, S3)"] */
+export const splitList = (text) =>
+  (text || '').split(/,(?![^(]*\))/).map((x) => x.trim()).filter(Boolean);

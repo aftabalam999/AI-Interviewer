@@ -6,11 +6,10 @@ import { portfolioAPI } from '@/services/api';
 import SaveStatus from '@/components/SaveStatus';
 import useAutosave from '@/hooks/useAutosave';
 import ContentForm from '@/features/resume-builder/ContentForm';
-import { COLORS } from '@/features/resume-builder/templates';
 import SiteCode from '@/features/portfolio/SiteCode';
 import SitePreview from '@/features/portfolio/SitePreview';
 import { buildSite } from '@/features/portfolio/buildSite';
-import { THEMES } from '@/features/portfolio/themes';
+import { SITE_COLORS, THEMES, resolveTheme } from '@/features/portfolio/themes';
 
 const VISIBILITY = [['showEmail', 'Email'], ['showPhone', 'Phone number'], ['showPhoto', 'Google profile photo']];
 
@@ -30,7 +29,7 @@ export default function PortfolioEditorPage() {
     setPhoto(data.photo);
     setSite({ slug, published });
     setSlugInput(slug);
-    return { theme, accentColor, content, showEmail, showPhone, showPhoto };
+    return { theme: resolveTheme(theme), accentColor, content, showEmail, showPhone, showPhoto };
   }, []);
 
   const { record, change, save, saveState } = useAutosave({
@@ -132,7 +131,7 @@ export default function PortfolioEditorPage() {
             ))}
           </div>
           <div className="flex gap-2" role="group" aria-label="Colour">
-            {COLORS.map((color) => (
+            {SITE_COLORS.map((color) => (
               <button
                 key={color} onClick={() => change({ accentColor: color })} aria-label={`Colour ${color}`} aria-pressed={record.accentColor === color}
                 style={{ backgroundColor: color }} className={`w-7 h-7 rounded-full border-2 ${record.accentColor === color ? 'border-white' : 'border-transparent'}`}
@@ -166,7 +165,7 @@ export default function PortfolioEditorPage() {
         })}
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-6 items-start">
+      <div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6 items-start">
         <div className={tab === 'edit' ? '' : 'hidden lg:block'}>
           <ContentForm content={record.content} onChange={(update) => change((prev) => ({ content: update(prev.content) }))} />
         </div>

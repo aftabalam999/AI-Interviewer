@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const Portfolio = require('../models/Portfolio.model');
 const User = require('../models/User.model');
 const AppError = require('../utils/AppError');
+const { pickLook } = require('../services/portfolioLook.service');
 const { cleanContent } = require('../services/resumeContent.service');
 const { importUploadedResume, importBuiltResume } = require('../services/resumeImport.service');
 
@@ -73,6 +74,7 @@ exports.create = async (req, res, next) => {
   const portfolio = await Portfolio.create({
     userId: req.user._id,
     slug: makeSlug(content.fullName),
+    ...pickLook(content),
     content,
   });
   res.status(201).json({ success: true, portfolio, truncated: imported.truncated });
