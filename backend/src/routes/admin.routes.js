@@ -2,7 +2,7 @@
  * routes/admin.routes.js
  *
  * Two route groups:
- *  1. /api/admin/auth/*  — Public admin auth (login, refresh, logout, me)
+ *  1. /api/admin/auth/*  — Public admin auth (refresh, logout, me)
  *  2. /api/admin/*       — Protected admin CRUD (all resources)
  *
  * Uses adminAuth middleware (separate from user auth) so tokens are
@@ -16,7 +16,6 @@ const { protectAdmin, requireSuperAdmin } = require('../middleware/adminAuth.mid
 const { requirePermission } = require('../middleware/rbac');
 
 const {
-  adminLogin,
   adminLogout,
   adminRefreshToken,
   getAdminMe,
@@ -82,11 +81,9 @@ const {
 } = require('../controllers/adminLog.controller');
 
 // ── Admin Auth (public) ───────────────────────────────────────────
-// POST /api/admin/auth/login    — Admin login (email + password)
 // POST /api/admin/auth/logout   — Admin logout
 // POST /api/admin/auth/refresh  — Refresh admin access token
 // GET  /api/admin/auth/me       — Get current admin profile
-router.post('/auth/login',   adminLogin);
 router.post('/auth/logout',  adminLogout);
 router.post('/auth/refresh', adminRefreshToken);
 router.get('/auth/me',       protectAdmin, getAdminMe);

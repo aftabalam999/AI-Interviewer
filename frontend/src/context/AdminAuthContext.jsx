@@ -9,15 +9,16 @@
  *
  * Provides:
  *   admin, accessToken, isAdminAuthenticated, isLoading, adminRole,
- *   adminLogin, adminLogout, isSuperAdmin
+ *   completeAdminLogin, adminLogout, isSuperAdmin
  *
  * Usage:
  *   import { useAdminAuth } from '@/context';
- *   const { admin, adminLogin, adminLogout, isSuperAdmin } = useAdminAuth();
+ *   const { admin, adminLogout, isSuperAdmin } = useAdminAuth();
  */
 
 import { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
 import adminApi, { clearAdminAuth } from '@/lib/adminAxios';
+import { useAuthStore } from '@/store/authStore';
 
 const STORAGE_KEY = 'ai-admin-auth';
 
@@ -139,24 +140,15 @@ export const AdminAuthProvider = ({ children }) => {
   }, []);
 
   // ─── Actions ──────────────────────────────────────────────────
-  const adminLogin = useCallback(async ({ email, password }) => {
-    dispatch({ type: ACTIONS.SET_LOADING, payload: true });
-    try {
-      const { data } = await adminApi.post('/admin/auth/login', { email, password });
-      dispatch({
-        type: ACTIONS.AUTH_SUCCESS,
-        payload: {
-          admin:        data.admin,
-          accessToken:  data.accessToken,
-          refreshToken: data.refreshToken,
-        },
-      });
-      return { success: true, role: data.admin.role };
-    } catch (err) {
-      const message = err.response?.data?.message || 'Admin login failed';
-      dispatch({ type: ACTIONS.AUTH_FAILURE, payload: message });
-      return { success: false, message };
-    }
+  // Called after Google sign-in, with tokens that belong to a staff account
+  const completeAdminLogin = useCallback(async ({ accessToken, refreshToken }) => {
+    const { data } = await adminApi.get('/admin/auth/me', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    dispatch({
+      type: ACTIONS.AUTH_SUCCESS,
+      payload: { admin: data.admin, accessToken, refreshToken },
+    });
   }, []);
 
   const adminLogout = useCallback(async () => {
@@ -164,6 +156,7 @@ export const AdminAuthProvider = ({ children }) => {
       await adminApi.post('/admin/auth/logout');
     } catch { /* ignore — logout is local-first */ }
     dispatch({ type: ACTIONS.LOGOUT });
+    useAuthStore.getState().logout(); // one Google sign-in opened both sessions
   }, []);
 
   const clearError = useCallback(() => {
@@ -219,7 +212,7 @@ export const AdminAuthProvider = ({ children }) => {
     isAdmin,
     hasPermission,
     // Actions
-    adminLogin,
+    completeAdminLogin,
     adminLogout,
     clearError,
   };

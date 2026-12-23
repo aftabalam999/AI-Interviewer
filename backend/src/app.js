@@ -91,7 +91,7 @@ app.use('/api/', rateLimit({
 }));
 
 // Failed logins and registrations get a much tighter limit (password guessing).
-app.use(['/api/auth/login', '/api/auth/register', '/api/admin/auth/login'], rateLimit({
+app.use(['/api/auth/login', '/api/auth/register'], rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
   skipSuccessfulRequests: true,
