@@ -2,7 +2,7 @@
  * pages/admin/AdminLogsPage.jsx
  *
  * System Logs & Auditing Trail Dashboard.
- * Filters logs by category (Auth, Admin, AI, Payments, Scraper, Email),
+ * Filters logs by category (Auth, Admin, AI, Payments, Email),
  * provides inline search, paginates results, and exports logs to CSV.
  * Clicking a row inspects its detailed metadata payload.
  */
@@ -109,7 +109,7 @@ export default function AdminLogsPage() {
       {/* ── Header ───────────────────────────────────────────── */}
       <div>
         <h1 className="text-2xl font-bold text-white tracking-tight">System Logs Audits</h1>
-        <p className="text-slate-400 text-sm mt-0.5">Audit real-time pipeline operations, secure access, transaction requests, scraper events, and email dispatches</p>
+        <p className="text-slate-400 text-sm mt-0.5">Audit real-time pipeline operations, secure access, transaction requests, and email dispatches</p>
       </div>
 
       {/* ── Filtering Toolbar ────────────────────────────────── */}
@@ -141,7 +141,6 @@ export default function AdminLogsPage() {
             <option value="admin">Admin Actions</option>
             <option value="ai">AI Groq Engines</option>
             <option value="payment">Webhook Payments</option>
-            <option value="scraper">Job Scraper Timers</option>
             <option value="email">Email Dispatches</option>
           </select>
 

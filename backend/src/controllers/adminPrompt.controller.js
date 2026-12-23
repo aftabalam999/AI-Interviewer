@@ -50,7 +50,7 @@ exports.getAllPrompts = async (req, res) => {
   // Ensure default prompts exist
   await syncPrompts();
 
-  const prompts = await SystemPrompt.find().sort('name').populate({ path: 'lastUpdatedBy', select: 'name email' });
+  const prompts = await SystemPrompt.find({ category: { $in: Object.keys(PROMPTS) } }).sort('name').populate({ path: 'lastUpdatedBy', select: 'name email' });
   res.status(200).json({ success: true, data: prompts });
 };
 

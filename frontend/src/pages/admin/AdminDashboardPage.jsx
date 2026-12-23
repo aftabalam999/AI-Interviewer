@@ -174,9 +174,9 @@ export default function AdminDashboardPage() {
         />
         <StatCard
           icon={FileText}
-          label="Total Applications"
+          label="Sessions & Resumes"
           value={stats?.applicationsCount}
-          sub="Sessions & resume parsed"
+          sub="All-time total"
           color="orange"
           to="/admin/resumes"
         />

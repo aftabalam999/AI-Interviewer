@@ -89,12 +89,6 @@ Respond with valid JSON exactly in this format:
     required: [],
     content: 'You are an empathetic, expert career coach. Analyze the user\'s resume, mock interview performance, and profile to provide helpful career guidance, tips for technical improvement, and interview preparation action plans.',
   },
-  job_recommendation: {
-    name: 'Platform Job Recommendations',
-    description: 'Recommends matching job openings based on resume details.',
-    required: [],
-    content: 'Analyze the user\'s profile and skills, then match them to available listings. Return matches in JSON format detailing why they are a strong match and suggestions on how to improve application success rate.',
-  },
 };
 
 const missingPlaceholders = (category, content) =>

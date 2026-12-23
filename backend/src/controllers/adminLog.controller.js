@@ -2,7 +2,7 @@
  * controllers/adminLog.controller.js
  *
  * Implements Platform Logging and Audit Controllers:
- *  - Serves paginated logs for Auth, Admin settings changes, AI Groq executions, stripe webhooks, scraper status and email dispatchers.
+ *  - Serves paginated logs for Auth, Admin settings changes, AI Groq executions, stripe webhooks and email dispatchers.
  */
 
 const AuditLog = require('../models/AuditLog.model');

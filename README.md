@@ -87,7 +87,6 @@ The retrieval layer uses a custom section-aware chunker and OpenAI embeddings. T
 - Socket.IO for real-time interview interactions
 - Cloudinary and Multer for file uploads
 - JWT, bcryptjs, Google OAuth, Helmet, CORS, and rate limiting
-- Redis support
 - Winston and Morgan logging
 
 ### Frontend
@@ -145,7 +144,6 @@ AI-Interviewer/
 - Groq API key
 - OpenAI API key for embeddings and RAG
 - Cloudinary account for resume storage
-- Redis when Redis-backed features are enabled
 - Google OAuth credentials for Google sign-in
 
 ## Quick start
@@ -220,9 +218,6 @@ The complete template is in [`backend/.env.example`](backend/.env.example).
 | `GOOGLE_REDIRECT_URI` | OAuth only | Google callback URL |
 | `RATE_LIMIT_WINDOW_MS` | No | Rate-limit window |
 | `RATE_LIMIT_MAX` | No | Requests allowed per window |
-| `REDIS_ENABLED` | No | Enable Redis support |
-| `REDIS_URL` | No | Redis connection URL |
-| `REDIS_HOST` / `REDIS_PORT` | No | Redis host configuration |
 | `GROQ_MODEL` | No | Groq model override |
 | `TRUST_PROXY` | No | Number of proxies in front of the API; default `1` in production, `0` otherwise |
 | `ADMIN_EMAIL` | For admin access | Signing in with Google as this address gives super admin access |
