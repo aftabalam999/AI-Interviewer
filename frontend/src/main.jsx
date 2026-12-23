@@ -3,9 +3,9 @@
  *
  * Auth state is managed by Zustand (authStore) with localStorage persistence.
  * Admin auth state is managed by AdminAuthContext (separate context).
- * AppProvider handles UI-level global state (sidebar, theme).
+ * ErrorBoundary shows a message instead of a blank page if a page crashes.
  *
- * Provider order: BrowserRouter → QueryClientProvider → AdminAuthProvider → AppProvider → App
+ * Provider order: BrowserRouter → QueryClientProvider → AdminAuthProvider → ErrorBoundary → App
  */
 
 import React from 'react';
@@ -14,7 +14,8 @@ import { BrowserRouter } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import { AppProvider, AdminAuthProvider } from '@/context';
+import { AdminAuthProvider } from '@/context';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import App from './App';
 import './index.css';
 
@@ -33,7 +34,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <AdminAuthProvider>
-          <AppProvider>
+          <ErrorBoundary>
             <App />
             <Toaster
               position="top-right"
@@ -50,7 +51,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                 error:   { iconTheme: { primary: '#ef4444', secondary: '#fff' } },
               }}
             />
-          </AppProvider>
+          </ErrorBoundary>
         </AdminAuthProvider>
       </BrowserRouter>
     </QueryClientProvider>

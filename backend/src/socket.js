@@ -30,8 +30,8 @@ const getUsage = (userId) => {
 
 const findActiveUser = async (token) => {
   const decoded = jwt.verify(token, process.env.JWT_SECRET);
-  const user = await User.findById(decoded.id).select('+passwordChangedAt');
-  if (!user || !user.isActive || user.isBanned || user.changedPasswordAfter(decoded.iat)) {
+  const user = await User.findById(decoded.id).select('+sessionsValidFrom');
+  if (!user || !user.isActive || user.isBanned || user.sessionEndedAfter(decoded.iat)) {
     throw new Error('inactive');
   }
   return user;
@@ -77,6 +77,9 @@ const initSocket = (httpServer) => {
       limits.count += 1;
 
       try {
+        // The account may have been banned since this socket connected
+        await findActiveUser(socket.handshake.auth.token);
+
         // The question comes from the user's own running session, never from the client.
         const session = await Session.findOne({
           _id: sessionId, userId, status: { $in: ['started', 'in_progress'] },

@@ -185,7 +185,7 @@ exports.completeSession = async (req, res, next) => {
   const completed = await Session.findOneAndUpdate(
     { _id: session._id, status: { $in: ACTIVE } },
     result,
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
   if (!completed) {
     return res.status(200).json({ success: true, session: await Session.findById(session._id) });

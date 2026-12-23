@@ -1,8 +1,7 @@
 /**
- * components/admin/ErrorBoundary.jsx
+ * components/ErrorBoundary.jsx
  *
- * Catches runtime React render exceptions within admin pages.
- * Displays a custom diagnostic crash panel with restart actions.
+ * Shows a message and a reload button when a page crashes while rendering.
  */
 
 import React from 'react';
@@ -11,19 +10,19 @@ import { ShieldAlert, RefreshCw } from 'lucide-react';
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false };
   }
 
-  static getDerivedStateFromError(error) {
-    return { hasError: true, error };
+  static getDerivedStateFromError() {
+    return { hasError: true };
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error('ErrorBoundary caught admin layout exception:', error, errorInfo);
+    console.error('Page crashed:', error, errorInfo);
   }
 
   handleRestart = () => {
-    this.setState({ hasError: false, error: null });
+    this.setState({ hasError: false });
     window.location.reload();
   };
 
@@ -35,22 +34,17 @@ export default class ErrorBoundary extends React.Component {
             <ShieldAlert size={26} />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-white">Component Crash Detected</h2>
+            <h2 className="text-lg font-bold text-white">Something went wrong</h2>
             <p className="text-slate-400 text-xs mt-1 leading-relaxed">
-              A runtime rendering error occurred in this section of the admin workspace.
+              This page could not be shown. Reloading usually fixes it.
             </p>
           </div>
-          {this.state.error && (
-            <pre className="p-3 bg-black/40 border border-white/[0.04] text-[10px] text-red-400 font-mono rounded-lg overflow-auto max-w-full text-left">
-              {this.state.error.toString()}
-            </pre>
-          )}
           <button
             onClick={this.handleRestart}
             className="btn-secondary text-xs py-2 px-4 flex items-center gap-1.5 hover:text-white"
           >
             <RefreshCw size={13} />
-            Reload Workspace
+            Reload page
           </button>
         </div>
       );

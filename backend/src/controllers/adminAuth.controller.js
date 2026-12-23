@@ -33,7 +33,7 @@ exports.adminRefreshToken = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
-    const user    = await User.findById(decoded.id).select('+passwordChangedAt');
+    const user    = await User.findById(decoded.id).select('+sessionsValidFrom');
 
     if (!user) {
       return next(new AppError('Admin account no longer exists.', 401));
@@ -51,8 +51,8 @@ exports.adminRefreshToken = async (req, res, next) => {
       return next(new AppError('Account has been banned.', 403));
     }
 
-    if (user.changedPasswordAfter(decoded.iat)) {
-      return next(new AppError('Password recently changed. Please log in again.', 401));
+    if (user.sessionEndedAfter(decoded.iat)) {
+      return next(new AppError('Your session has ended. Please log in again.', 401));
     }
 
     const newAccessToken = generateAccessToken(user._id);

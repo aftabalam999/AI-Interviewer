@@ -340,7 +340,7 @@ exports.updateUser = async (req, res, next) => {
   if (isBanned !== undefined) allowedFields.isBanned = isBanned;
 
   const user = await User.findByIdAndUpdate(req.params.id, allowedFields, {
-    new: true, runValidators: true,
+    returnDocument: 'after', runValidators: true,
   });
 
   await audit(req, {

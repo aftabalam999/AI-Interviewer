@@ -16,7 +16,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '@/hooks';
 import { useAdminAuth } from '@/context';
 
-import ErrorBoundary from '@/components/admin/ErrorBoundary';
+import ErrorBoundary from '@/components/ErrorBoundary';
 import SuspenseLoader from '@/components/admin/SuspenseLoader';
 
 // ─── Layouts ─────────────────────────────────────────────────────

@@ -38,7 +38,7 @@ exports.protectAdmin = async (req, res, next) => {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    const user = await User.findById(decoded.id).select('+passwordChangedAt');
+    const user = await User.findById(decoded.id).select('+sessionsValidFrom');
     if (!user) {
       return next(new AppError('The admin account no longer exists.', 401));
     }
@@ -56,8 +56,8 @@ exports.protectAdmin = async (req, res, next) => {
       return next(new AppError('This admin account has been banned.', 403));
     }
 
-    if (user.changedPasswordAfter(decoded.iat)) {
-      return next(new AppError('Password recently changed. Please log in again.', 401));
+    if (user.sessionEndedAfter(decoded.iat)) {
+      return next(new AppError('Your session has ended. Please log in again.', 401));
     }
 
     // Attach as req.admin AND req.user for compatibility with shared controllers

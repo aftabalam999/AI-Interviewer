@@ -3,7 +3,7 @@
 <div align="center">
 
 ![AI Interviewer](https://img.shields.io/badge/AI-Interviewer-6C63FF?style=for-the-badge&logo=robot&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-18%2B-43853D?style=for-the-badge&logo=node.js&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-22-43853D?style=for-the-badge&logo=node.js&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
 ![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?style=for-the-badge&logo=mongodb&logoColor=white)
 ![Socket.IO](https://img.shields.io/badge/Socket.IO-Realtime-010101?style=for-the-badge&logo=socket.io&logoColor=white)
@@ -26,7 +26,7 @@ The project also includes a separate administrator console for managing users, i
 
 ### Candidate experience
 
-- Register and sign in with email/password or Google OAuth
+- Sign in with Google
 - Upload and manage resumes
 - Parse resume content with AI
 - Build a resume from four templates, or import an uploaded one, edit it with a live preview and download it as PDF
@@ -36,8 +36,6 @@ The project also includes a separate administrator console for managing users, i
 - Submit answers for AI scoring and feedback
 - Review strengths, weaknesses, recommendations, scores, interview history, and session results
 - Update profile information and view account details
-
-> Password changes are not shown in the user dashboard. The backend password-change endpoint remains available for existing API clients.
 
 ### Administrator console
 
@@ -76,13 +74,13 @@ The retrieval layer uses a custom section-aware chunker and OpenAI embeddings. T
 
 ### Backend
 
-- Node.js 18+ and Express
+- Node.js 22 and Express
 - MongoDB with Mongoose
 - Groq SDK for parsing, question generation, evaluation, and follow-ups
 - OpenAI embeddings (through LangChain) for RAG
 - Socket.IO for real-time interview interactions
 - Cloudinary and Multer for file uploads
-- JWT, bcryptjs, Google OAuth, Helmet, CORS, and rate limiting
+- JWT, Google OAuth, Helmet, CORS, and rate limiting
 - Winston and Morgan logging
 
 ### Frontend
@@ -135,7 +133,7 @@ AI-Interviewer/
 
 ## Requirements
 
-- Node.js 18 or newer
+- Node.js 22
 - MongoDB, local or hosted
 - Groq API key
 - OpenAI API key for embeddings and RAG
@@ -209,11 +207,11 @@ The complete template is in [`backend/.env.example`](backend/.env.example).
 | `CLOUDINARY_API_KEY` | Yes | Cloudinary upload configuration |
 | `CLOUDINARY_API_SECRET` | Yes | Cloudinary upload configuration |
 | `CLIENT_URL` | No | Allowed frontend origin |
-| `GOOGLE_CLIENT_ID` | OAuth only | Google sign-in |
-| `GOOGLE_CLIENT_SECRET` | OAuth only | Google sign-in |
+| `GOOGLE_CLIENT_ID` | Yes | Google sign-in |
+| `GOOGLE_CLIENT_SECRET` | Yes | Google sign-in |
 | `GOOGLE_REDIRECT_URI` | OAuth only | Google callback URL |
 | `RATE_LIMIT_WINDOW_MS` | No | Rate-limit window |
-| `RATE_LIMIT_MAX` | No | Requests allowed per window |
+| `RATE_LIMIT_MAX` | No | Requests allowed per user (or address) and window, default `300` |
 | `GROQ_MODEL` | No | Groq model override |
 | `TRUST_PROXY` | No | Number of proxies in front of the API; default `1` in production, `0` otherwise |
 | `ADMIN_EMAIL` | For admin access | Signing in with Google as this address gives super admin access |
@@ -238,8 +236,6 @@ All API routes are prefixed with `/api`.
 | Method | Endpoint | Purpose |
 |---|---|---|
 | `GET` | `/health` | Health check |
-| `POST` | `/auth/register` | Register a candidate |
-| `POST` | `/auth/login` | Candidate login |
 | `GET` | `/auth/google` | Start Google OAuth |
 | `GET` | `/auth/google/callback` | Google OAuth callback |
 | `POST` | `/auth/refresh` | Refresh a candidate token |
@@ -250,7 +246,7 @@ All API routes are prefixed with `/api`.
 
 | Area | Endpoints |
 |---|---|
-| Users | `GET /users/profile`, `PUT /users/profile`, `PUT /users/change-password`, `GET /users/dashboard` |
+| Users | `GET /users/profile`, `PUT /users/profile`, `GET /users/dashboard` |
 | Resumes | `POST /resumes/upload`, `GET /resumes`, `DELETE /resumes/:id`, `PATCH /resumes/:id/default`, `POST /resumes/:id/parse` |
 | Resume builder | `GET /resume-builder`, `POST /resume-builder`, `GET /resume-builder/:id`, `PUT /resume-builder/:id`, `DELETE /resume-builder/:id` |
 | Interviews | `GET /interviews`, `POST /interviews`, `GET /interviews/:id`, `POST /interviews/:id/generate`, `DELETE /interviews/:id` |

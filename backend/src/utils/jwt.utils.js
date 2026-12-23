@@ -18,29 +18,4 @@ const generateRefreshToken = (userId) => {
   });
 };
 
-/**
- * Send JWT in response with user data
- */
-const sendTokenResponse = (user, statusCode, res) => {
-  const accessToken = generateAccessToken(user._id);
-  const refreshToken = generateRefreshToken(user._id);
-
-  const userResponse = {
-    _id: user._id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    avatar: user.avatar,
-    totalSessions: user.totalSessions,
-    createdAt: user.createdAt,
-  };
-
-  res.status(statusCode).json({
-    success: true,
-    accessToken,
-    refreshToken,
-    user: userResponse,
-  });
-};
-
-module.exports = { generateAccessToken, generateRefreshToken, sendTokenResponse };
+module.exports = { generateAccessToken, generateRefreshToken };

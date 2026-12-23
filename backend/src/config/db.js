@@ -1,6 +1,10 @@
 const mongoose = require('mongoose');
 const logger = require('./logger');
 
+const RETRY_MS = 5000;
+
+// Mongoose reconnects by itself after a lost connection, but not when the very
+// first attempt fails, so keep trying until the database answers.
 const connectDB = async () => {
   try {
     const conn = await mongoose.connect(process.env.MONGO_URI, {
@@ -8,8 +12,8 @@ const connectDB = async () => {
     });
     logger.info(`✅ MongoDB Connected: ${conn.connection.host}`);
   } catch (error) {
-    logger.error(`❌ MongoDB connection error: ${error.message}`);
-    logger.warn('⚠️ Server continuing without MongoDB. Some features will be disabled.');
+    logger.error(`❌ MongoDB connection error: ${error.message}. Retrying in ${RETRY_MS / 1000}s...`);
+    setTimeout(connectDB, RETRY_MS).unref();
   }
 };
 

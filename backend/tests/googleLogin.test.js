@@ -5,7 +5,7 @@ jest.mock('../src/models/User.model', () => mockUsers);
 jest.mock('../src/utils/audit', () => ({ audit: jest.fn() }));
 
 const axios = require('axios');
-const { googleCallback, login } = require('../src/controllers/auth.controller');
+const { googleCallback } = require('../src/controllers/auth.controller');
 
 const makeUser = (fields) => ({
   _id: 'u1', role: 'candidate', isActive: true, googleId: 'g1', save: jest.fn(), ...fields,
@@ -46,16 +46,8 @@ test('an address Google has not verified gets nothing', async () => {
   expect(user.role).toBe('candidate');
 });
 
-test('a password set before the first Google sign-in stops working', async () => {
-  const user = makeUser({ googleId: null, password: 'attacker' });
+test('sessions from before the first Google sign-in stop working', async () => {
+  const user = makeUser({ googleId: null });
   await signIn(user, { email: 'boss@example.com' });
-  expect(user.password).not.toBe('attacker');
-  expect(user.passwordChangedAt).toBeInstanceOf(Date);
-});
-
-test('staff cannot sign in with a password', async () => {
-  mockUsers.findOne.mockReturnValue({ select: async () => makeUser({ role: 'super_admin', comparePassword: async () => true }) });
-  const next = jest.fn();
-  await login({ body: { email: 'boss@example.com', password: 'x' } }, {}, next);
-  expect(next.mock.calls[0][0].statusCode).toBe(403);
+  expect(user.sessionsValidFrom).toBeInstanceOf(Date);
 });

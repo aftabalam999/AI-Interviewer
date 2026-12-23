@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/auth.middleware');
+const { aiLimiter } = require('../middleware/rateLimits');
 const {
   startSession,
   submitAnswer,
@@ -15,6 +16,6 @@ router.get('/', getMySessions);
 router.post('/start', startSession);
 router.get('/:id', getSessionById);
 router.post('/:id/answer', submitAnswer);
-router.post('/:id/complete', completeSession);
+router.post('/:id/complete', aiLimiter, completeSession);
 
 module.exports = router;
