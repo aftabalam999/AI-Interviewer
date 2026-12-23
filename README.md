@@ -29,6 +29,7 @@ The project also includes a separate administrator console for managing users, i
 - Register and sign in with email/password or Google OAuth
 - Upload and manage resumes
 - Parse resume content with AI
+- Build a resume from four templates, or import an uploaded one, edit it with a live preview and download it as PDF
 - Create interviews from a job title, job description, experience level, question types, question count, and optional resume
 - Generate technical, behavioral, situational, HR, and culture-fit questions
 - Run an interview session with real-time Socket.IO follow-up responses
@@ -251,6 +252,7 @@ All API routes are prefixed with `/api`.
 |---|---|
 | Users | `GET /users/profile`, `PUT /users/profile`, `PUT /users/change-password`, `GET /users/dashboard` |
 | Resumes | `POST /resumes/upload`, `GET /resumes`, `DELETE /resumes/:id`, `PATCH /resumes/:id/default`, `POST /resumes/:id/parse` |
+| Resume builder | `GET /resume-builder`, `POST /resume-builder`, `GET /resume-builder/:id`, `PUT /resume-builder/:id`, `DELETE /resume-builder/:id` |
 | Interviews | `GET /interviews`, `POST /interviews`, `GET /interviews/:id`, `POST /interviews/:id/generate`, `DELETE /interviews/:id` |
 | Sessions | `GET /sessions`, `POST /sessions/start`, `GET /sessions/:id`, `POST /sessions/:id/answer`, `POST /sessions/:id/complete` |
 
@@ -276,7 +278,7 @@ Individual write and destructive operations are protected by admin permissions; 
 
 ### Candidate routes
 
-`/`, `/login`, `/register`, `/auth/callback`, `/dashboard`, `/interviews`, `/interviews/new`, `/interviews/:id/session`, `/sessions`, `/sessions/:id/results`, `/resumes`, `/profile`
+`/`, `/login`, `/register`, `/auth/callback`, `/dashboard`, `/interviews`, `/interviews/new`, `/interviews/:id/session`, `/sessions`, `/sessions/:id/results`, `/resumes`, `/resume-builder`, `/resume-builder/:id`, `/profile`
 
 ### Admin routes
 
@@ -323,6 +325,7 @@ Set the repository variables `PROD_API_URL` and `PROD_WEB_URL` if the production
 ## Current limitations and production notes
 
 - Text is extracted from PDF, DOC, and DOCX resumes; scanned documents without text are not supported.
+- Importing a resume into the builder copies its text, not its layout. Only the first 8,000 characters of an uploaded file are read.
 - Uploads are limited to 5 MB.
 - Job descriptions must contain at least 50 characters.
 - Interviews support between 3 and 20 questions.

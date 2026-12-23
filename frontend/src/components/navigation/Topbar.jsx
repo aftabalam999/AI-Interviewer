@@ -8,13 +8,14 @@ const PAGE_TITLES = {
   '/interviews/new': 'New Interview',
   '/sessions': 'Session History',
   '/resumes': 'My Resumes',
+  '/resume-builder': 'Resume Builder',
   '/profile': 'Profile',
 };
 
 export default function Topbar({ onMenuClick }) {
   const { user } = useAuthStore();
   const { pathname } = useLocation();
-  const title = PAGE_TITLES[pathname] || 'AI Interview';
+  const title = PAGE_TITLES[pathname] || (pathname.startsWith('/resume-builder/') && 'Edit Resume') || 'AI Interview';
 
   return (
     <header className="h-16 bg-surface-card border-b border-surface-border flex items-center justify-between px-6 flex-shrink-0">

@@ -30,6 +30,15 @@ export const resumeAPI = {
     api.post(`/resumes/${id}/parse`, { jobDescription }, AI_TIMEOUT),
 };
 
+// ── Resume builder ─────────────────────────────────────────────────
+export const builtResumeAPI = {
+  getAll: () => api.get('/resume-builder'),
+  getById: (id) => api.get(`/resume-builder/${id}`),
+  create: (data) => api.post('/resume-builder', data, AI_TIMEOUT),
+  update: (id, data) => api.put(`/resume-builder/${id}`, data),
+  delete: (id) => api.delete(`/resume-builder/${id}`),
+};
+
 // ── Interview ──────────────────────────────────────────────────────
 export const interviewAPI = {
   create: (data) => api.post('/interviews', data),
