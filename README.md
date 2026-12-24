@@ -112,7 +112,7 @@ AI-Interviewer/
 │   │   ├── middleware/            Auth, validation, uploads, errors, logging
 │   │   ├── models/                MongoDB schemas
 │   │   ├── routes/                User and admin route definitions
-│   │   ├── services/              AI, RAG, chunking, and optimization
+│   │   ├── services/              AI, RAG, chunking, and file storage
 │   │   └── utils/                 Errors, JWT helpers, and utilities
 │   └── package.json
 ├── frontend/
@@ -136,7 +136,7 @@ AI-Interviewer/
 
 - Node.js 22
 - MongoDB, local or hosted
-- Groq API key
+- Groq API key. The free plan allows about 100 requests per day and 1,000 generated tokens per minute for each model; the backend switches between three models, but a busy site needs a paid plan
 - OpenAI API key for embeddings and RAG
 - Cloudinary account for resume storage
 - Google OAuth credentials for Google sign-in

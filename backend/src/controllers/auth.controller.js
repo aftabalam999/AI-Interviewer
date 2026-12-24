@@ -21,7 +21,9 @@ exports.googleAuth = (req, res) => {
   }
 
   const state = crypto.randomBytes(24).toString('hex');
-  res.setHeader('Set-Cookie', `google_oauth_state=${state}; HttpOnly; SameSite=Lax; Path=/; Max-Age=600${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
+  // Goes back to the browser that started the sign-in, which only accepts its own (lib/loginNonce.js)
+  const nonce = /^[0-9a-f]{48}$/.test(req.query.nonce) ? req.query.nonce : '';
+  res.setHeader('Set-Cookie', `google_oauth_state=${state}.${nonce}; HttpOnly; SameSite=Lax; Path=/; Max-Age=600${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
 
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID,
@@ -43,7 +45,9 @@ exports.googleCallback = async (req, res) => {
     return [key, value.join('=')];
   }));
 
-  if (req.query.error || !req.query.code || !req.query.state || req.query.state !== cookies.google_oauth_state) {
+  const [state, nonce = ''] = (cookies.google_oauth_state || '').split('.');
+
+  if (req.query.error || !req.query.code || !state || req.query.state !== state) {
     return res.redirect(`${clientUrl}/register?googleError=cancelled`);
   }
 
@@ -100,7 +104,7 @@ exports.googleCallback = async (req, res) => {
 
     const accessToken = generateAccessToken(user._id);
     const refreshToken = generateRefreshToken(user._id);
-    return res.redirect(`${clientUrl}/auth/callback#accessToken=${encodeURIComponent(accessToken)}&refreshToken=${encodeURIComponent(refreshToken)}`);
+    return res.redirect(`${clientUrl}/auth/callback#accessToken=${encodeURIComponent(accessToken)}&refreshToken=${encodeURIComponent(refreshToken)}&nonce=${nonce}`);
   } catch (error) {
     logger.error(`Google sign-in failed: ${JSON.stringify(error.response?.data) || error.message}`);
     return res.redirect(`${clientUrl}/register?googleError=failed`);

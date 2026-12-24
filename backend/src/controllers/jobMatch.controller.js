@@ -1,6 +1,7 @@
 const JobMatch = require('../models/JobMatch.model');
 const Resume = require('../models/Resume.model');
 const AppError = require('../utils/AppError');
+const aiError = require('../utils/aiError');
 const logger = require('../config/logger');
 const { toStr } = require('../utils/query');
 const { importBuiltResume } = require('../services/resumeImport.service');
@@ -61,7 +62,7 @@ exports.create = async (req, res, next) => {
     match.set(await analyseMatch(match));
   } catch (err) {
     logger.error(`Job match failed: ${err.message}`);
-    return next(new AppError('AI could not compare your resume right now. Please try again.', 502));
+    return next(aiError(err, 'AI could not compare your resume right now. Please try again.'));
   }
   await match.save();
   res.status(201).json({ success: true, match: { _id: match._id } });
@@ -76,7 +77,7 @@ exports.createCoverLetter = async (req, res, next) => {
     match.coverLetter = await writeCoverLetter(match);
   } catch (err) {
     logger.error(`Cover letter failed: ${err.message}`);
-    return next(new AppError('AI could not write the letter right now. Please try again.', 502));
+    return next(aiError(err, 'AI could not write the letter right now. Please try again.'));
   }
   await match.save();
   res.status(200).json({ success: true, coverLetter: match.coverLetter });

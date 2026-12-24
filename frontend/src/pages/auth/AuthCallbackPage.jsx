@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import api from '@/lib/axios';
 import { useAuthStore } from '@/store/authStore';
 import { useAdminAuth } from '@/context';
+import { takeNonce } from '@/lib/loginNonce';
 
 const STAFF_ROLES = ['super_admin', 'admin', 'support'];
 
@@ -12,13 +13,16 @@ export default function AuthCallbackPage() {
   const completeLogin = useAuthStore((state) => state.completeLogin);
   const { completeAdminLogin } = useAdminAuth();
 
+  const started = useRef(false);
   useEffect(() => {
+    if (started.current) return; // the nonce works once, and StrictMode runs effects twice
+    started.current = true;
     const completeGoogleLogin = async () => {
       const params = new URLSearchParams(window.location.hash.slice(1));
       const accessToken = params.get('accessToken');
       const refreshToken = params.get('refreshToken');
 
-      if (!accessToken || !refreshToken) {
+      if (!takeNonce(params.get('nonce')) || !accessToken || !refreshToken) {
         toast.error('Google sign-in was not completed.');
         navigate('/register', { replace: true });
         return;

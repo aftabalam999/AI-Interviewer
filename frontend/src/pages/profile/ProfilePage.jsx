@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
 import { User, Mail, Save, Loader2 } from 'lucide-react';
@@ -6,9 +6,16 @@ import { userAPI } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import toast from 'react-hot-toast';
 
+const ROLES = { super_admin: 'Super Admin', admin: 'Administrator', support: 'Support' };
+
 export default function ProfilePage() {
   const { user, updateUser } = useAuthStore();
   const [saving, setSaving] = useState(false);
+
+  // What was stored at sign-in goes out of date, such as the number of sessions
+  useEffect(() => {
+    userAPI.getMe().then(({ data }) => updateUser(data.user)).catch(() => {});
+  }, [updateUser]);
 
   const { register, handleSubmit, formState: { errors } } = useForm({
     defaultValues: { name: user?.name || '', email: user?.email || '' },
@@ -38,7 +45,7 @@ export default function ProfilePage() {
           <h2 className="text-xl font-display font-bold text-white">{user?.name}</h2>
           <p className="text-slate-400 text-sm">{user?.email}</p>
           <div className="flex items-center gap-3 mt-2">
-            <span className="badge badge-brand capitalize">{user?.role}</span>
+            <span className="badge badge-brand">{ROLES[user?.role] || 'Candidate'}</span>
             <span className="text-xs text-slate-500">{user?.totalSessions} sessions completed</span>
           </div>
         </div>
@@ -80,7 +87,7 @@ export default function ProfilePage() {
         <div className="space-y-3">
           {[
             { label: 'Member Since', value: new Date(user?.createdAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) },
-            { label: 'Account Type', value: user?.role === 'admin' ? 'Administrator' : 'Candidate' },
+            { label: 'Account Type', value: ROLES[user?.role] || 'Candidate' },
             { label: 'Total Sessions', value: user?.totalSessions ?? 0 },
           ].map(({ label, value }) => (
             <div key={label} className="flex justify-between items-center py-2 border-b border-surface-border last:border-0">

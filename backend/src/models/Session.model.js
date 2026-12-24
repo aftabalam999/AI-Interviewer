@@ -50,10 +50,6 @@ const sessionSchema = new mongoose.Schema(
       max: 100,
       default: null,
     },
-    overallFeedback: {
-      type: String,
-      default: null,
-    },
     strengths: [String],
     areasForImprovement: [String],
     recommendedResources: [String],

@@ -2,11 +2,29 @@ const Resume = require('../models/Resume.model');
 const AppError = require('../utils/AppError');
 const { parseResumeAndJD } = require('../services/ai.service');
 const { extractResumeText } = require('../services/textExtraction.service');
-const { deleteResumeFiles } = require('../services/resumeStorage.service');
+const { saveResumeFile, readResumeFile, deleteResumeFiles } = require('../services/resumeStorage.service');
+const aiError = require('../utils/aiError');
 const logger = require('../config/logger');
 
-
 const MAX_RESUMES = 20;
+
+/** Sends the file itself; who may see it has been checked before. */
+const sendResumeFile = async (resume, res, next) => {
+  let file;
+  try {
+    file = await readResumeFile(resume);
+  } catch (err) {
+    logger.error(`Resume file could not be read: ${err.message}`);
+    return next(new AppError('The file could not be opened right now. Please try again.', 502));
+  }
+  const kind = resume.mimeType === 'application/pdf' ? 'inline' : 'attachment';
+  res.set({
+    'Content-Type': resume.mimeType,
+    'Content-Disposition': `${kind}; filename*=UTF-8''${encodeURIComponent(resume.originalName)}`,
+    'Cache-Control': 'private, no-store',
+  }).send(file);
+};
+exports.sendResumeFile = sendResumeFile;
 
 // Runs before the file is sent to storage
 exports.checkResumeLimit = async (req, res, next) => {
@@ -18,60 +36,53 @@ exports.checkResumeLimit = async (req, res, next) => {
 
 // ─── POST /api/resumes/upload ─────────────────────────────────────
 exports.uploadResume = async (req, res, next) => {
-  if (!req.file) {
-    return next(new AppError('Please upload a file.', 400));
-  }
+  const { buffer, size, mimetype } = req.file;
+  // Multer reads file names as latin1, which breaks "Résumé" and "आशा"
+  const originalName = Buffer.from(req.file.originalname, 'latin1').toString('utf8').slice(0, 200);
 
-  const { path: fileUrl, originalname, filename, size, mimetype } = req.file;
-
-  // Extract text for AI context
   let extractedText = null;
-  let parseStatus = 'failed';
-
   try {
-    const response = await fetch(fileUrl);
-    if (!response.ok) throw new Error(`file download returned ${response.status}`);
-    extractedText = await extractResumeText(Buffer.from(await response.arrayBuffer()), mimetype);
-    if (extractedText) parseStatus = 'parsed'; // scanned files have no text
+    extractedText = await extractResumeText(buffer, mimetype);
   } catch (err) {
     logger.error(`Resume text extraction failed: ${err.message}`);
   }
 
-  // AI-powered structured extraction (resume-only, no JD needed)
-  let parsedData = null;
-  let isParsed = false;
-  if (extractedText) {
-    try {
-      parsedData = await parseResumeAndJD(extractedText, '');
-      isParsed = true;
-    } catch {
-      // Non-fatal — raw text still stored
-    }
+  let file;
+  try {
+    file = await saveResumeFile(buffer, originalName);
+  } catch (err) {
+    logger.error(`Resume storage failed: ${err.message}`);
+    return next(new AppError('The file could not be stored right now. Please try again.', 502));
   }
 
-  const resume = await Resume.create({
+  const resume = new Resume({
     userId: req.user._id,
-    fileName: filename,
-    originalName: originalname,
-    fileUrl,
-    publicId: req.file.public_id || filename,
+    fileName: file.public_id.split('/').pop(),
+    originalName,
+    fileUrl: file.secure_url,
+    publicId: file.public_id,
+    storageType: 'authenticated',
     fileSize: size,
     mimeType: mimetype,
     extractedText,
-    parseStatus,
-    parsedData,
-    isParsed,
-    isDefault: false,
+    parseStatus: extractedText ? 'parsed' : 'failed', // scanned files have no text
+    isDefault: !(await Resume.exists({ userId: req.user._id })),
   });
-
-  // Auto-set as default if first resume
-  const count = await Resume.countDocuments({ userId: req.user._id });
-  if (count === 1) {
-    resume.isDefault = true;
+  try {
     await resume.save();
+  } catch (err) {
+    await deleteResumeFiles([resume]);
+    throw err;
   }
 
   res.status(201).json({ success: true, resume });
+};
+
+// ─── GET /api/resumes/:id/file ────────────────────────────────────
+exports.getResumeFile = async (req, res, next) => {
+  const resume = await Resume.findOne({ _id: req.params.id, userId: req.user._id });
+  if (!resume) return next(new AppError('Resume not found.', 404));
+  await sendResumeFile(resume, res, next);
 };
 
 // ─── GET /api/resumes ─────────────────────────────────────────────
@@ -128,6 +139,6 @@ exports.parseResume = async (req, res, next) => {
     res.status(200).json({ success: true, parsedData });
   } catch (err) {
     logger.error(`Resume parsing failed: ${err.message}`);
-    return next(new AppError('AI could not parse the resume right now. Please try again.', 502));
+    return next(aiError(err, 'AI could not parse the resume right now. Please try again.'));
   }
 };

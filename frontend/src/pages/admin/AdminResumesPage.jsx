@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Trash2, ChevronLeft, ChevronRight, FileText, ExternalLink } from 'lucide-react';
-import { getAdminResumes, deleteAdminResume } from '@/services/admin.service';
+import { openAdminResume, getAdminResumes, deleteAdminResume } from '@/services/admin.service';
 import { useAdminAuth } from '@/context';
 import toast from 'react-hot-toast';
 
@@ -117,16 +117,9 @@ export default function AdminResumesPage() {
                           <p className="text-white font-medium truncate max-w-[150px]" title={r.originalName}>
                             {r.originalName || r.fileName}
                           </p>
-                          {r.fileUrl && (
-                            <a
-                              href={`https://docs.google.com/viewer?url=${encodeURIComponent(r.fileUrl)}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1"
-                            >
-                              View <ExternalLink size={10} />
-                            </a>
-                          )}
+                          <button onClick={() => openAdminResume(r)} className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1">
+                            View <ExternalLink size={10} />
+                          </button>
                         </div>
                       </div>
                     </td>

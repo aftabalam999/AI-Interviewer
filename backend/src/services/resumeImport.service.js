@@ -6,11 +6,12 @@
 const Resume = require('../models/Resume.model');
 const BuiltResume = require('../models/BuiltResume.model');
 const AppError = require('../utils/AppError');
+const aiError = require('../utils/aiError');
 const logger = require('../config/logger');
 const { extractResumeContent } = require('./ai.service');
 const { MAX_RESUME_CHARS } = require('./textExtraction.service');
 
-/** Reads an uploaded resume with the AI. */
+/** Reads an uploaded resume with the AI, once: the result is kept for the next time. */
 const importUploadedResume = async (resumeId, userId) => {
   const source = await Resume.findOne({ _id: String(resumeId), userId });
   if (!source) throw new AppError('Resume not found.', 404);
@@ -18,16 +19,21 @@ const importUploadedResume = async (resumeId, userId) => {
     throw new AppError('This file has no readable text. Upload a PDF or Word file that is not a scan.', 400);
   }
 
-  try {
-    return {
-      content: await extractResumeContent(source.extractedText),
-      title: source.originalName.replace(/\.[^.]+$/, ''),
-      truncated: source.extractedText.length >= MAX_RESUME_CHARS,
-    };
-  } catch (err) {
-    logger.error(`Resume import failed: ${err.message}`);
-    throw new AppError('AI could not read the resume right now. Please try again.', 502);
+  let { content } = source;
+  if (!content) {
+    try {
+      content = await extractResumeContent(source.extractedText);
+    } catch (err) {
+      logger.error(`Resume import failed: ${err.message}`);
+      throw aiError(err, 'AI could not read the resume right now. Please try again.');
+    }
+    await Resume.updateOne({ _id: source._id }, { content });
   }
+  return {
+    content,
+    title: source.originalName.replace(/\.[^.]+$/, ''),
+    truncated: source.extractedText.length >= MAX_RESUME_CHARS,
+  };
 };
 
 /** Copies a resume from the builder; its content is already structured. */

@@ -8,6 +8,7 @@ const JobMatch    = require('../models/JobMatch.model');
 const AuditLog    = require('../models/AuditLog.model');
 const AppError    = require('../utils/AppError');
 const { hasPermission } = require('../middleware/rbac');
+const { sendResumeFile } = require('./resume.controller');
 const { deleteResumeFiles } = require('../services/resumeStorage.service');
 const { audit } = require('../utils/audit');
 const { toStr, containsFilter, getPagination } = require('../utils/query');
@@ -17,7 +18,7 @@ const USER_SORT_FIELDS = ['createdAt', 'name', 'email', 'role', 'totalSessions',
 // Deletes accounts together with everything they own, uploaded files included.
 const deleteUsersWithData = async (userIds) => {
   const owned = { userId: { $in: userIds } };
-  const resumes = await Resume.find(owned).select('publicId');
+  const resumes = await Resume.find(owned).select('publicId storageType');
   await deleteResumeFiles(resumes);
   await Promise.all([
     Interview.deleteMany(owned),
@@ -298,7 +299,7 @@ exports.getAllUsers = async (req, res) => {
 // ─── GET /api/admin/users/:id ──────────────────────────────────────
 exports.getUserById = async (req, res, next) => {
   const user = await User.findById(req.params.id)
-    .populate('resumes')
+    .populate({ path: 'resumes', select: '-extractedText -content -parsedData' })
     .populate({
       path: 'sessions',
       options: { sort: { createdAt: -1 } },
@@ -494,6 +495,7 @@ exports.getAllResumes = async (req, res) => {
 
   const [resumes, total] = await Promise.all([
     Resume.find()
+      .select('-extractedText -content -parsedData')
       .sort('-createdAt')
       .skip(skip)
       .limit(limit)
@@ -505,6 +507,14 @@ exports.getAllResumes = async (req, res) => {
     success: true,
     data: { resumes, total, page, pages: Math.ceil(total / limit) },
   });
+};
+
+// ─── GET /api/admin/resumes/:id/file ──────────────────────────────
+exports.getResumeFile = async (req, res, next) => {
+  const resume = await Resume.findById(req.params.id);
+  if (!resume) return next(new AppError('Resume not found.', 404));
+  await audit(req, { action: 'resume_viewed', details: `${req.admin.email} opened resume "${resume.originalName}".`, metadata: { targetId: resume._id } });
+  await sendResumeFile(resume, res, next);
 };
 
 // ─── DELETE /api/admin/resumes/:id ────────────────────────────────

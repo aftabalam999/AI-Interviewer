@@ -10,8 +10,8 @@ import { useNavigate } from 'react-router-dom';
 import { Shield } from 'lucide-react';
 import { FcGoogle } from 'react-icons/fc';
 import { useAdminAuth } from '@/context';
+import { googleLoginUrl } from '@/lib/loginNonce';
 
-const GOOGLE_LOGIN_URL = `${import.meta.env.VITE_API_URL || '/api'}/auth/google`;
 
 export default function AdminLoginPage() {
   const navigate                = useNavigate();
@@ -52,7 +52,7 @@ export default function AdminLoginPage() {
             <p className="text-slate-400 text-sm mt-1">Sign in with your admin Google account</p>
           </div>
 
-          <a href={GOOGLE_LOGIN_URL} id="admin-login-btn" className="btn-primary w-full">
+          <a href={googleLoginUrl()} id="admin-login-btn" className="btn-primary w-full">
             <FcGoogle className="w-5 h-5" />
             Continue with Google
           </a>

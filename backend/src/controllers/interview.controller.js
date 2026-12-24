@@ -2,6 +2,7 @@ const Interview = require('../models/Interview.model');
 const Resume = require('../models/Resume.model');
 const Session = require('../models/Session.model');
 const AppError = require('../utils/AppError');
+const aiError = require('../utils/aiError');
 const logger = require('../config/logger');
 const { toStr, containsFilter, getPagination } = require('../utils/query');
 const { generateInterviewQuestions } = require('../services/ai.service');
@@ -99,7 +100,7 @@ exports.generateQuestions = async (req, res, next) => {
     interview.generationError = err.message;
     await interview.save();
     logger.error(`Question generation failed: ${err.message}`);
-    return next(new AppError('AI could not generate questions right now. Please try again.', 502));
+    return next(aiError(err, 'AI could not generate questions right now. Please try again.'));
   }
 };
 
@@ -133,7 +134,7 @@ exports.getMyInterviews = async (req, res) => {
 // ─── GET /api/interviews/:id ──────────────────────────────────────
 exports.getInterviewById = async (req, res, next) => {
   const interview = await Interview.findOne({ _id: req.params.id, userId: req.user._id })
-    .populate({ path: 'resumeId', match: { userId: req.user._id }, select: 'originalName fileUrl' });
+    .populate({ path: 'resumeId', match: { userId: req.user._id }, select: 'originalName' });
 
   if (!interview) return next(new AppError('Interview not found.', 404));
   res.status(200).json({ success: true, interview });

@@ -2,13 +2,13 @@ const Session = require('../models/Session.model');
 const Interview = require('../models/Interview.model');
 const User = require('../models/User.model');
 const AppError = require('../utils/AppError');
+const aiError = require('../utils/aiError');
 const logger = require('../config/logger');
 const { getPagination } = require('../utils/query');
-const { evaluateAnswer, generateOverallFeedback } = require('../services/ai.service');
+const { evaluateInterview } = require('../services/ai.service');
 
 const ACTIVE = ['started', 'in_progress'];
 const MAX_ANSWER_CHARS = 10000;
-const EVALUATION_CONCURRENCY = 4; // stay under the AI provider's rate limit
 
 // ─── POST /api/sessions/start ─────────────────────────────────────
 exports.startSession = async (req, res, next) => {
@@ -129,54 +129,34 @@ exports.completeSession = async (req, res, next) => {
     }
   });
 
-  let failures = 0;
-  const evaluateNext = async () => {
-    for (let answer = toEvaluate.shift(); answer; answer = toEvaluate.shift()) {
-      try {
-        const result = await evaluateAnswer({
-          questionText: answer.questionText,
-          answerText: answer.answerText,
-          expectedKeywords: interview.questions.id(answer.questionId)?.expectedKeywords || [],
-          jobTitle: interview.jobTitle,
-        });
-        answer.aiScore = result.score;
-        answer.aiFeedback = result.feedback;
-      } catch (err) {
-        // An AI outage is not the candidate's fault: leave the answer out of the score.
-        failures += 1;
-        answer.aiScore = null;
-        answer.aiFeedback = 'Evaluation unavailable. This answer is not counted in your score.';
-        logger.error(`Answer evaluation failed: ${err.message}`);
-      }
-    }
-  };
-  const total = toEvaluate.length;
-  await Promise.all(Array.from({ length: EVALUATION_CONCURRENCY }, evaluateNext));
-
-  if (failures === total) {
-    return next(new AppError('AI evaluation is unavailable right now. Your answers are saved, please try again.', 502));
-  }
-
-  // ── Generate overall feedback ──────────────────────────────────
-  let overallData = {};
+  let evaluation;
   try {
-    overallData = await generateOverallFeedback({
+    evaluation = await evaluateInterview({
       jobTitle: interview.jobTitle,
-      answers: session.answers,
+      answers: toEvaluate.map(({ questionId, questionText, answerText }) => ({
+        questionText,
+        answerText,
+        expectedKeywords: interview.questions.id(questionId)?.expectedKeywords || [],
+      })),
     });
   } catch (err) {
-    logger.error(`Overall feedback failed: ${err.message}`);
+    logger.error(`Answer evaluation failed: ${err.message}`);
+    return next(aiError(err, 'AI evaluation is unavailable right now. Your answers are saved, please try again.'));
   }
+  toEvaluate.forEach((answer, i) => {
+    // A missing score is not the candidate's fault: such an answer is not counted
+    answer.aiScore = evaluation.scores[i]?.score ?? null;
+    answer.aiFeedback = evaluation.scores[i]?.feedback ?? 'Evaluation unavailable. This answer is not counted in your score.';
+  });
 
   // ── Finalize session ──────────────────────────────────────────
   const result = {
     answers: session.answers,
     // Calculated, so that it always agrees with the scores of the answers
     overallScore: session.calculateOverallScore(),
-    overallFeedback: overallData.improvementTips?.join(' ') ?? '',
-    strengths: overallData.strengths ?? [],
-    areasForImprovement: overallData.weaknesses ?? [],
-    recommendedResources: overallData.improvementTips ?? [],
+    strengths: evaluation.strengths,
+    areasForImprovement: evaluation.weaknesses,
+    recommendedResources: evaluation.improvementTips,
     status: 'completed',
     completedAt: new Date(),
     totalTimeTaken: session.answers.reduce((s, a) => s + (a.timeTaken || 0), 0),

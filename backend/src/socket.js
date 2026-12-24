@@ -1,13 +1,11 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
-const groq = require('./config/groq');
+const { complete } = require('./config/groq');
 const logger = require('./config/logger');
 const User = require('./models/User.model');
 const Session = require('./models/Session.model');
 const Interview = require('./models/Interview.model');
 const { getActivePrompt } = require('./services/ai.service');
-
-const GROQ_MODEL = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
 const MAX_ANSWER_CHARS = 5000;
 const WINDOW_MS = 5 * 60 * 1000;
 const MAX_PER_WINDOW = 20;
@@ -91,8 +89,7 @@ const initSocket = (httpServer) => {
           return;
         }
 
-        const stream = await groq.chat.completions.create({
-          model: GROQ_MODEL,
+        const stream = await complete({
           messages: [
             { role: 'system', content: await getActivePrompt('interview') },
             {

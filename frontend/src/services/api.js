@@ -1,16 +1,19 @@
 import api from '@/lib/axios';
+import { openResumeFile } from '@/lib/openResumeFile';
 
 // AI calls regularly take longer than the default 30s timeout
 const AI_TIMEOUT = { timeout: 120_000 };
 
 // ── User ───────────────────────────────────────────────────────────
 export const userAPI = {
+  getMe: () => api.get('/auth/me'),
   updateProfile: (data) => api.put('/users/profile', data),
   getDashboard: () => api.get('/users/dashboard'),
 };
 
 // ── Resume ─────────────────────────────────────────────────────────
 export const resumeAPI = {
+  openFile: ({ _id, originalName }) => openResumeFile(api, `/resumes/${_id}/file`, originalName),
   upload: (formData) =>
     api.post('/resumes/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },

@@ -61,12 +61,12 @@ function ParsedDataPanel({ resume, onReparse }) {
     return (
       <div className="mt-4 pt-4 border-t border-surface-border">
         <p className="text-xs text-slate-500 text-center">
-          Structured data not available.{' '}
+          The AI can list the skills and experience in this resume.{' '}
           <button
             onClick={() => setShowModal(true)}
             className="text-brand-400 hover:underline"
           >
-            Parse now →
+            Read it now →
           </button>
         </p>
         {showModal && (
@@ -143,9 +143,9 @@ function ParsedDataPanel({ resume, onReparse }) {
       {d.education && (
         <ParsedSection icon={GraduationCap} title="Education" color="text-amber-400">
           <p className="text-xs text-slate-300">
-            {typeof d.education === 'string'
-              ? d.education
-              : JSON.stringify(d.education)}
+            {[d.education].flat().filter(Boolean)
+              .map((e) => (typeof e === 'object' ? Object.values(e).filter((v) => typeof v !== 'object').join(', ') : String(e)))
+              .map((line, i) => <span key={i} className="block">{line}</span>)}
           </p>
         </ParsedSection>
       )}
@@ -235,6 +235,7 @@ export default function ResumesPage() {
   const fetchResumes = () => {
     resumeAPI.getAll()
       .then(({ data }) => setResumes(data.resumes || []))
+      .catch(() => toast.error('Failed to load your resumes'))
       .finally(() => setLoading(false));
   };
 
@@ -252,8 +253,8 @@ export default function ResumesPage() {
     try {
       const { data } = await resumeAPI.upload(formData);
       setResumes((prev) => [data.resume, ...prev]);
-      toast.success(`"${file.name}" uploaded & analysed!`);
-      setExpanded(data.resume._id); // auto-expand new upload
+      if (data.resume.parseStatus === 'parsed') toast.success(`"${file.name}" uploaded`);
+      else toast('Uploaded, but this file has no readable text, so the AI cannot use it.', { icon: '⚠️', duration: 8000 });
     } catch (err) {
       toast.error(err.response?.data?.message || 'Upload failed. Please try again.');
     } finally {
@@ -430,10 +431,9 @@ export default function ResumesPage() {
                           <Globe className="w-4 h-4" />
                         </Link>
                       )}
-                      <a href={`https://docs.google.com/viewer?url=${encodeURIComponent(resume.fileUrl)}`} target="_blank" rel="noreferrer"
-                        className="btn-ghost p-2" title="View file">
+                      <button onClick={() => resumeAPI.openFile(resume)} className="btn-ghost p-2" title="View file" aria-label="View file">
                         <ExternalLink className="w-4 h-4" />
-                      </a>
+                      </button>
                       {!resume.isDefault && (
                         <button onClick={() => handleSetDefault(resume._id)}
                           className="btn-ghost p-2 text-amber-400" title="Set as default">

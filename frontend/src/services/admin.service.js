@@ -7,6 +7,7 @@
  */
 
 import adminApi from '@/lib/adminAxios';
+import { openResumeFile } from '@/lib/openResumeFile';
 
 // ── Stats ──────────────────────────────────────────────────────────
 export const getAdminStats = () =>
@@ -45,6 +46,9 @@ export const deleteAdminSession = (id) =>
 // ── Resumes ────────────────────────────────────────────────────────
 export const getAdminResumes = (params) =>
   adminApi.get('/admin/resumes', { params }).then((r) => r.data.data);
+
+export const openAdminResume = ({ _id, originalName }) =>
+  openResumeFile(adminApi, `/admin/resumes/${_id}/file`, originalName);
 
 export const deleteAdminResume = (id) =>
   adminApi.delete(`/admin/resumes/${id}`).then((r) => r.data);
