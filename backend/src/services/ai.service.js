@@ -218,7 +218,6 @@ const generateOverallFeedback = async ({ jobTitle, answers }) => {
 
   const result = JSON.parse(response.choices[0]?.message?.content || '{}');
   return {
-    overallScore: clampScore(result.overallScore, 0, 100),
     strengths: toStringList(result.strengths),
     weaknesses: toStringList(result.weaknesses),
     improvementTips: toStringList(result.improvementTips),

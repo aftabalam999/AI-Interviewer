@@ -29,22 +29,25 @@ import LandingPage          from '@/pages/LandingPage';
 import LoginPage            from '@/pages/auth/LoginPage';
 import RegisterPage         from '@/pages/auth/RegisterPage';
 import AuthCallbackPage     from '@/pages/auth/AuthCallbackPage';
-import DashboardPage        from '@/pages/dashboard/DashboardPage';
-import NewInterviewPage     from '@/pages/interview/NewInterviewPage';
-import InterviewListPage    from '@/pages/interview/InterviewListPage';
-import InterviewSessionPage from '@/pages/interview/InterviewSessionPage';
-import SessionResultPage    from '@/pages/interview/SessionResultPage';
-import SessionHistoryPage   from '@/pages/session/SessionHistoryPage';
-import ResumesPage          from '@/pages/resume/ResumesPage';
-import ProfilePage          from '@/pages/profile/ProfilePage';
-import ResumeBuilderPage    from '@/pages/resume-builder/ResumeBuilderPage';
-import ResumeEditorPage     from '@/pages/resume-builder/ResumeEditorPage';
 
-// ─── Admin Pages ──────────────────────────────────────────────────
-// The website builder brings many icons and designs with it
+// Loaded when they are opened, so the first visit stays fast
+const NewInterviewPage     = lazy(() => import('@/pages/interview/NewInterviewPage'));
+const InterviewListPage    = lazy(() => import('@/pages/interview/InterviewListPage'));
+const InterviewSessionPage = lazy(() => import('@/pages/interview/InterviewSessionPage'));
+const SessionResultPage    = lazy(() => import('@/pages/interview/SessionResultPage'));
+const SessionHistoryPage   = lazy(() => import('@/pages/session/SessionHistoryPage'));
+const ResumesPage          = lazy(() => import('@/pages/resume/ResumesPage'));
+const ProfilePage          = lazy(() => import('@/pages/profile/ProfilePage'));
+const ResumeBuilderPage    = lazy(() => import('@/pages/resume-builder/ResumeBuilderPage'));
+const ResumeEditorPage     = lazy(() => import('@/pages/resume-builder/ResumeEditorPage'));
+const DashboardPage        = lazy(() => import('@/pages/dashboard/DashboardPage'));
+const JobMatchPage         = lazy(() => import('@/pages/job-match/JobMatchPage'));
+const JobMatchResultPage   = lazy(() => import('@/pages/job-match/JobMatchResultPage'));
 const PortfolioPage        = lazy(() => import('@/pages/portfolio/PortfolioPage'));
 const PortfolioEditorPage  = lazy(() => import('@/pages/portfolio/PortfolioEditorPage'));
 const PublicPortfolioPage  = lazy(() => import('@/pages/portfolio/PublicPortfolioPage'));
+
+// ─── Admin Pages ──────────────────────────────────────────────────
 const AdminLoginPage       = lazy(() => import('@/pages/admin/AdminLoginPage'));
 const AdminDashboardPage   = lazy(() => import('@/pages/admin/AdminDashboardPage'));
 const AdminUsersPage       = lazy(() => import('@/pages/admin/AdminUsersPage'));
@@ -182,8 +185,10 @@ export default function App() {
         <Route path="/resumes"                      element={<ResumesPage />} />
         <Route path="/resume-builder"               element={<ResumeBuilderPage />} />
         <Route path="/resume-builder/:id"           element={<ResumeEditorPage />} />
-        <Route path="/portfolio"                    element={<Suspense fallback={<SuspenseLoader />}><PortfolioPage /></Suspense>} />
-        <Route path="/portfolio/:id"                element={<Suspense fallback={<SuspenseLoader />}><PortfolioEditorPage /></Suspense>} />
+        <Route path="/portfolio"                    element={<PortfolioPage />} />
+        <Route path="/portfolio/:id"                element={<PortfolioEditorPage />} />
+        <Route path="/job-match"                    element={<JobMatchPage />} />
+        <Route path="/job-match/:id"                element={<JobMatchResultPage />} />
         <Route path="/profile"                      element={<ProfilePage />} />
       </Route>
 
