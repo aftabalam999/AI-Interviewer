@@ -33,7 +33,7 @@ test('rewrites of lines that are not in the resume are dropped', () => {
   const { rewrites } = clean({
     requirements: [req({})],
     rewrites: [
-      { current: 'Mentored two juniors.', improved: 'Mentored two junior developers.', reason: 'Clearer' },
+      { current: 'Mentored two juniors.', improved: 'Mentored two juniors in React.', reason: 'Clearer' },
       { current: 'Led a team of 50', improved: 'Led 50 people', reason: '' },
       { current: 'Mentored two juniors.', improved: 'mentored two juniors', reason: 'same' },
       { current: 'C++ basics.', improved: '', reason: '' },
@@ -61,4 +61,22 @@ test('a resume from the builder becomes text the quotes can be found in', () => 
   }));
   for (const part of ['Asha', 'Dev | X', 'Built B', 'Tools: React, Git', 'Awards', 'Best']) expect(text).toContain(part);
   expect(contentToText(cleanContent({}))).toBe('');
+});
+
+test('rewrites may not add results, numbers or a higher position', () => {
+  const resume = 'Frontend Developer. Built the booking dashboard in React and TypeScript used by 40 travel agencies. Wrote 120 tests with Jest. Raised coverage to 80%.';
+  const accepted = (improved, current = 'Wrote 120 tests with Jest') => cleanAnalysis({
+    requirements: [req({ evidence: 'React' })], rewrites: [{ current, improved, reason: '' }],
+  }, resume).rewrites.length === 1;
+
+  expect(accepted('Used React and TypeScript to build the booking dashboard for 40 travel agencies')).toBe(true);
+  expect(accepted('Tested the dashboard with 120 Jest tests, raising coverage to 80%')).toBe(true);
+  // Taken from real answers of the AI
+  expect(accepted('Led the development of a booking dashboard in React')).toBe(false);
+  expect(accepted('Senior Frontend Developer')).toBe(false);
+  expect(accepted('Mentored interns on Jest (if applicable)')).toBe(false);
+  expect(accepted('Wrote 120 tests with Jest\nMentored interns')).toBe(false);
+  expect(accepted('Wrote 150 tests with Jest')).toBe(false);
+  expect(accepted('Wrote 120 tests with Jest, increasing coverage to [number]%')).toBe(false);
+  expect(accepted('Established a robust testing culture, improving stability and customer satisfaction with 120 tests')).toBe(false);
 });

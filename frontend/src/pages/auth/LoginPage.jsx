@@ -1,15 +1,14 @@
 import { Link } from 'react-router-dom';
 import { FcGoogle } from 'react-icons/fc';
+import { googleLoginUrl } from '@/lib/loginNonce';
 
 export default function LoginPage() {
-  const googleLoginUrl = `${import.meta.env.VITE_API_URL || '/api'}/auth/google`;
-
   return (
     <div>
       <h2 className="text-3xl font-display font-bold text-white mb-2">Welcome back</h2>
       <p className="text-slate-400 mb-8">Sign in to continue your interview prep</p>
 
-      <a href={googleLoginUrl} className="btn-primary w-full">
+      <a href={googleLoginUrl()} className="btn-primary w-full">
         <FcGoogle className="w-5 h-5" />
         Continue with Google
       </a>

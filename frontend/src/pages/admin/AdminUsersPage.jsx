@@ -15,6 +15,7 @@ import {
   Search, UserX, UserCheck, Trash2, ChevronLeft, ChevronRight, Edit3, X, Download, ExternalLink, Eye, MoreHorizontal, Ban, AlertOctagon, FileText, ArrowUpDown
 } from 'lucide-react';
 import {
+  openAdminResume,
   getAdminUsers, getAdminUser, updateAdminUser, deleteAdminUser, bulkAdminUsersAction
 } from '@/services/admin.service';
 import { useAdminAuth } from '@/context';
@@ -143,11 +144,9 @@ function UserProfileDrawer({ userId, onClose }) {
                     <FileText size={14} className="text-orange-400" />
                     <p className="text-xs text-slate-300 truncate max-w-[200px]">{r.originalName || r.fileName}</p>
                   </div>
-                  {r.fileUrl && (
-                    <a href={`https://docs.google.com/viewer?url=${encodeURIComponent(r.fileUrl)}`} target="_blank" rel="noreferrer" className="text-xs text-blue-400 hover:underline flex items-center gap-1">
-                      View <ExternalLink size={10} />
-                    </a>
-                  )}
+                  <button onClick={() => openAdminResume(r)} className="text-xs text-blue-400 hover:underline flex items-center gap-1">
+                    View <ExternalLink size={10} />
+                  </button>
                 </div>
               ))}
             </div>

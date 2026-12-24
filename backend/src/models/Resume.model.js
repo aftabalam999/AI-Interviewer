@@ -24,6 +24,11 @@ const resumeSchema = new mongoose.Schema(
       type: String, // Cloudinary public_id for deletion
       required: true,
     },
+    storageType: {
+      type: String, // see services/resumeStorage.service.js
+      enum: ['upload', 'authenticated'],
+      default: 'upload',
+    },
     fileSize: {
       type: Number, // in bytes
     },
@@ -34,6 +39,10 @@ const resumeSchema = new mongoose.Schema(
     },
     extractedText: {
       type: String, // Raw text extracted from PDF/doc
+      default: null,
+    },
+    content: {
+      type: mongoose.Schema.Types.Mixed, // the same for the resume builder, once the AI has read it
       default: null,
     },
     parsedData: {
@@ -54,7 +63,16 @@ const resumeSchema = new mongoose.Schema(
       default: 'pending',
     },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    // Where the file is and what it says never leave the server with a list
+    toJSON: {
+      transform: (doc, ret) => {
+        for (const key of ['fileUrl', 'publicId', 'storageType', 'extractedText', 'content']) delete ret[key];
+        return ret;
+      },
+    },
+  }
 );
 
 // Ensure only one default resume per user

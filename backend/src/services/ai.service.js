@@ -1,11 +1,9 @@
-const groq = require('../config/groq');
+const { complete } = require('../config/groq');
 const { extractContextViaRAG } = require('./rag.service');
 const SystemPrompt = require('../models/SystemPrompt.model');
 const logger = require('../config/logger');
 const { PROMPTS, missingPlaceholders } = require('./promptDefaults');
 const { cleanContent, isEmptyContent } = require('./resumeContent.service');
-
-const GROQ_MODEL = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
 
 const QUESTION_TYPES = ['technical', 'behavioral', 'situational', 'hr', 'culture_fit'];
 const DIFFICULTIES = ['easy', 'medium', 'hard'];
@@ -128,14 +126,13 @@ Return structured JSON exactly in this format:
   ]
 }`;
 
-  const response = await groq.chat.completions.create({
-    model: GROQ_MODEL,
+  const response = await complete({
     messages: [
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
     ],
     temperature: 0.7,
-    max_tokens: 4096,
+    max_tokens: 400 + numberOfQuestions * 130,
     response_format: { type: 'json_object' },
   });
 
@@ -171,57 +168,68 @@ Return structured JSON exactly in this format:
   return questions.map((q, i) => ({ ...q, order: i + 1 }));
 };
 
-/**
- * Evaluate a candidate's answer using Groq
- */
-const evaluateAnswer = async ({ questionText, answerText, expectedKeywords, jobTitle }) => {
-  const rawTemplate = await getActivePrompt('ats_scorer');
-  const prompt      = formatPrompt(rawTemplate, {
-    jobTitle,
-    questionText,
-    expectedKeywordsText: expectedKeywords.join(', '),
-    answerText: answerText || '(No answer provided)',
-  });
+// Several answers share a request, because the provider limits requests per day.
+// Its limit on text per minute is why a request may not get too long either.
+const MAX_SCORED_CHARS = 2500;
+const MAX_CHARS_PER_REQUEST = 9000;
 
-  const response = await groq.chat.completions.create({
-    model: GROQ_MODEL,
-    messages: [{ role: 'user', content: prompt }],
-    temperature: 0.4,
-    max_tokens: 512,
-    response_format: { type: 'json_object' },
+const groupAnswers = (answers) => {
+  const groups = [];
+  let size = Infinity;
+  answers.forEach((answer, index) => {
+    const length = Math.min(answer.answerText.length, MAX_SCORED_CHARS) + answer.questionText.length;
+    if (size + length > MAX_CHARS_PER_REQUEST) {
+      groups.push([]);
+      size = 0;
+    }
+    groups.at(-1).push({ ...answer, index });
+    size += length;
   });
-
-  const result = JSON.parse(response.choices[0]?.message?.content || '{}');
-  const score = clampScore(result.score, 0, 10);
-  if (score === null) throw new Error('AI returned no score.');
-  return { score, feedback: typeof result.feedback === 'string' ? result.feedback : '' };
+  return groups;
 };
 
 /**
- * Generate overall session feedback
+ * Score the answers of an interview and sum it up.
+ * @param {{ jobTitle: string, answers: { questionText, answerText, expectedKeywords }[] }} params
+ * @returns `scores` in the order of the answers, with null where the AI gave none, and the
+ *   lists `strengths`, `weaknesses` and `improvementTips`. Throws when nothing was scored.
  */
-const generateOverallFeedback = async ({ jobTitle, answers }) => {
-  const summary = answers
-    .map((a, i) => `Q${i + 1}: ${a.questionText}\nScore: ${a.aiScore === null ? 'not evaluated' : `${a.aiScore}/10`}\nAnswer: ${a.answerText?.slice(0, 200)}`)
-    .join('\n\n');
+const evaluateInterview = async ({ jobTitle, answers }) => {
+  const template = await getActivePrompt('ats_scorer');
+  const scores = answers.map(() => null);
+  const lists = { strengths: [], weaknesses: [], improvementTips: [] };
+  let lastError = new Error('AI returned no scores.');
 
-  const rawTemplate = await getActivePrompt('feedback_report');
-  const prompt      = formatPrompt(rawTemplate, { jobTitle, summary });
+  for (const group of groupAnswers(answers)) {
+    const text = group.map((a, i) => `[${i + 1}]
+Question: ${a.questionText}
+Expected keywords: ${a.expectedKeywords.join(', ') || 'none'}
+Answer: ${a.answerText.slice(0, MAX_SCORED_CHARS)}`).join('\n\n');
 
-  const response = await groq.chat.completions.create({
-    model: GROQ_MODEL,
-    messages: [{ role: 'user', content: prompt }],
-    temperature: 0.5,
-    max_tokens: 1024,
-    response_format: { type: 'json_object' },
-  });
+    try {
+      const response = await complete({
+        messages: [{ role: 'user', content: formatPrompt(template, { jobTitle, answers: text }) }],
+        temperature: 0.3,
+        max_tokens: 350 + group.length * 90,
+        response_format: { type: 'json_object' },
+      });
+      const result = JSON.parse(response.choices[0]?.message?.content || '{}');
+      for (const item of Array.isArray(result.results) ? result.results : []) {
+        const answer = group[Number(item?.id) - 1];
+        const score = clampScore(item?.score, 0, 10);
+        if (answer && score !== null) {
+          scores[answer.index] = { score, feedback: typeof item.feedback === 'string' ? item.feedback : '' };
+        }
+      }
+      for (const key of Object.keys(lists)) lists[key].push(...toStringList(result[key]));
+    } catch (err) {
+      lastError = err;
+    }
+  }
 
-  const result = JSON.parse(response.choices[0]?.message?.content || '{}');
-  return {
-    strengths: toStringList(result.strengths),
-    weaknesses: toStringList(result.weaknesses),
-    improvementTips: toStringList(result.improvementTips),
-  };
+  if (!scores.some(Boolean)) throw lastError;
+  for (const key of Object.keys(lists)) lists[key] = lists[key].slice(0, 5);
+  return { scores, ...lists };
 };
 
 /**
@@ -254,8 +262,7 @@ ${resumeText || 'Not provided'}
 JOB_DESCRIPTION:
 ${jdText || 'Not provided'}`;
 
-  const response = await groq.chat.completions.create({
-    model: GROQ_MODEL,
+  const response = await complete({
     messages: [
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
@@ -280,8 +287,7 @@ ${jdText || 'Not provided'}`;
  * The candidate edits the result, so nothing may be reworded or left out.
  */
 const extractResumeContent = async (resumeText) => {
-  const response = await groq.chat.completions.create({
-    model: GROQ_MODEL,
+  const response = await complete({
     messages: [
       {
         role: 'system',
@@ -320,8 +326,7 @@ Return only JSON in exactly this format:
 module.exports = {
   extractResumeContent,
   generateInterviewQuestions,
-  evaluateAnswer,
-  generateOverallFeedback,
+  evaluateInterview,
   parseResumeAndJD,
   getActivePrompt,
   distributeQuestions,

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { FcGoogle } from 'react-icons/fc';
+import { googleLoginUrl } from '@/lib/loginNonce';
 import toast from 'react-hot-toast';
 
 const GOOGLE_ERRORS = {
@@ -11,7 +12,6 @@ const GOOGLE_ERRORS = {
 };
 
 export default function RegisterPage() {
-  const googleLoginUrl = `${import.meta.env.VITE_API_URL || '/api'}/auth/google`;
   const [searchParams] = useSearchParams();
   const googleError = searchParams.get('googleError');
 
@@ -24,7 +24,7 @@ export default function RegisterPage() {
       <h2 className="text-3xl font-display font-bold text-white mb-2">Create account</h2>
       <p className="text-slate-400 mb-8">Start practicing with AI-powered interviews</p>
 
-      <a href={googleLoginUrl} className="btn-primary w-full mt-2">
+      <a href={googleLoginUrl()} className="btn-primary w-full mt-2">
         <FcGoogle className="w-5 h-5" />
         Continue with Google
       </a>

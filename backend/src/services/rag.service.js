@@ -1,7 +1,6 @@
 const { OpenAIEmbeddings } = require('@langchain/openai');
 const { chunkResumeAndJD } = require('./chunking.service');
 const { normalizeChunks } = require('../utils/normalizer');
-const { optimizeQuery } = require('./optimizer.service');
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Cosine Similarity (pure Node.js – no native FAISS needed on Windows)
@@ -81,12 +80,7 @@ const TOP_K = 6;
 const retrieveRelevantContext = async (vectorStore) => {
   const allScores = new Map(); // chunkIndex → best boosted score
 
-  // Optimize our retrieval goals using the LLM optimizer to get context-rich queries
-  const optimizedQueries = await Promise.all(
-    RETRIEVAL_GOALS.map((q) => optimizeQuery(q))
-  );
-
-  for (const query of optimizedQueries) {
+  for (const query of RETRIEVAL_GOALS) {
     const queryVector = await vectorStore.embeddingsClient.embedQuery(query);
 
     vectorStore.chunks.forEach((chunk, idx) => {

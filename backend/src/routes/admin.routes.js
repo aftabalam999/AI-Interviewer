@@ -32,6 +32,7 @@ const {
   getAllSessions,
   deleteSession,
   getAllResumes,
+  getResumeFile,
   deleteResume,
 } = require('../controllers/admin.controller');
 
@@ -79,6 +80,7 @@ router.delete('/sessions/:id',         requirePermission('delete:content'), dele
 
 // ── Resumes ───────────────────────────────────────────────────────
 router.get('/resumes',                 requirePermission('view:users'), getAllResumes);
+router.get('/resumes/:id/file',        requirePermission('view:users'), getResumeFile);
 router.delete('/resumes/:id',          requirePermission('delete:content'), deleteResume);
 
 // ── Prompt Editor Control ─────────────────────────────────────────
