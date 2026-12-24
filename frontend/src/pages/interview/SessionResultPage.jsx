@@ -49,17 +49,13 @@ export default function SessionResultPage() {
     if (a.aiScore !== null) categoryScores[cat].scores.push(a.aiScore);
   });
 
-  const radarData = Object.values(categoryScores).map((c) => ({
+  const radarData = Object.values(categoryScores).filter((c) => c.scores.length).map((c) => ({
     subject: c.name,
-    score: c.scores.length
-      ? Math.round((c.scores.reduce((a, b) => a + b, 0) / (c.scores.length * 10)) * 100)
-      : 0,
+    score: Math.round((c.scores.reduce((a, b) => a + b, 0) / (c.scores.length * 10)) * 100),
   }));
 
-  const barData = session.answers.map((a, i) => ({
-    name: `Q${i + 1}`,
-    score: a.aiScore ?? 0,
-  }));
+  // Answers the AI could not score have no bar; a 0 would look like a bad answer
+  const barData = session.answers.map((a, i) => ({ name: `Q${i + 1}`, score: a.aiScore }));
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 animate-fade-in">
@@ -78,19 +74,15 @@ export default function SessionResultPage() {
           style={{ borderColor: scoreColor, boxShadow: `0 0 30px ${scoreColor}40` }}>
           <span className="text-3xl font-display font-bold" style={{ color: scoreColor }}>{score}%</span>
         </div>
-        <h2 className="text-2xl font-display font-bold text-white mb-1">{scoreLabel}!</h2>
+        <h2 className="text-2xl font-display font-bold text-white mb-1">{scoreLabel}</h2>
         <p className="text-slate-400 mb-4">{session.interviewId?.jobTitle} • {session.answers.filter((a) => !a.skipped).length} of {session.answers.length} questions answered</p>
 
-        {session.overallFeedback && (
-          <p className="text-slate-300 text-sm bg-surface/60 rounded-xl p-4 max-w-2xl mx-auto leading-relaxed">
-            {session.overallFeedback}
-          </p>
-        )}
-
         <div className="flex items-center justify-center gap-3 mt-6">
-          <Link to="/interviews/new" className="btn-primary">
-            <RotateCcw className="w-4 h-4" /> Practice Again
-          </Link>
+          {session.interviewId ? (
+            <Link to={`/interviews/${session.interviewId._id}/session`} className="btn-primary">
+              <RotateCcw className="w-4 h-4" /> Practice Again
+            </Link>
+          ) : <Link to="/interviews/new" className="btn-primary">New Interview</Link>}
           <Link to="/dashboard" className="btn-secondary">Dashboard</Link>
         </div>
       </motion.div>
@@ -170,11 +162,11 @@ export default function SessionResultPage() {
         </div>
       </div>
 
-      {/* Recommended Resources */}
+      {/* Next steps */}
       {session.recommendedResources?.length > 0 && (
         <div className="card p-6">
           <h3 className="font-semibold text-white mb-4 flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-brand-400" /> Recommended Resources
+            <BookOpen className="w-5 h-5 text-brand-400" /> Next Steps
           </h3>
           <ul className="space-y-2">
             {session.recommendedResources.map((r, i) => (

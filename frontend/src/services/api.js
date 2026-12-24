@@ -42,6 +42,16 @@ export const portfolioAPI = {
   delete: (id) => api.delete(`/portfolios/${id}`),
 };
 
+// ── Job match ──────────────────────────────────────────────────────
+export const jobMatchAPI = {
+  getAll: () => api.get('/job-matches'),
+  getById: (id) => api.get(`/job-matches/${id}`),
+  create: (data) => api.post('/job-matches', data, AI_TIMEOUT),
+  createCoverLetter: (id) => api.post(`/job-matches/${id}/cover-letter`, {}, AI_TIMEOUT),
+  updateCoverLetter: (id, coverLetter) => api.put(`/job-matches/${id}/cover-letter`, { coverLetter }),
+  delete: (id) => api.delete(`/job-matches/${id}`),
+};
+
 // ── Interview ──────────────────────────────────────────────────────
 export const interviewAPI = {
   create: (data) => api.post('/interviews', data),

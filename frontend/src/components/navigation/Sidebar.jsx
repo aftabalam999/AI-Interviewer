@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { clsx } from 'clsx';
 import {
   BrainCircuit, LayoutDashboard, MessageSquarePlus,
-  ClipboardList, FileText, FilePen, Globe, History, User, LogOut, X
+  ClipboardList, FileText, FilePen, Globe, History, Target, User, LogOut, X
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import toast from 'react-hot-toast';
@@ -13,6 +13,7 @@ const NAV_ITEMS = [
   { to: '/interviews',  icon: ClipboardList,      label: 'Interviews' },
   { to: '/interviews/new', icon: MessageSquarePlus, label: 'New Interview' },
   { to: '/sessions',    icon: History,            label: 'History' },
+  { to: '/job-match',   icon: Target,             label: 'Job Match' },
   { to: '/resumes',     icon: FileText,           label: 'Resumes' },
   { to: '/resume-builder', icon: FilePen,         label: 'Resume Builder' },
   { to: '/portfolio',   icon: Globe,              label: 'Portfolio' },
@@ -79,7 +80,7 @@ function SidebarContent({ user, onLogout, onNavClick }) {
             key={to}
             to={to}
             onClick={onNavClick}
-            end={to === '/dashboard'}
+            end={to === '/interviews'} // "New Interview" has its own entry
             className={({ isActive }) =>
               clsx(
                 'flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-150',

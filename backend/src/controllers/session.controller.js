@@ -171,7 +171,8 @@ exports.completeSession = async (req, res, next) => {
   // ── Finalize session ──────────────────────────────────────────
   const result = {
     answers: session.answers,
-    overallScore: overallData.overallScore ?? session.calculateOverallScore(),
+    // Calculated, so that it always agrees with the scores of the answers
+    overallScore: session.calculateOverallScore(),
     overallFeedback: overallData.improvementTips?.join(' ') ?? '',
     strengths: overallData.strengths ?? [],
     areasForImprovement: overallData.weaknesses ?? [],

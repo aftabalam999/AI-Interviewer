@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -29,6 +29,7 @@ const QUESTION_TYPES = [
 
 export default function NewInterviewPage() {
   const navigate = useNavigate();
+  const { state: job } = useLocation(); // set by "Practice This Interview" on a job match
   const [step, setStep] = useState(0);
   const [resumes, setResumes] = useState([]);
   const [selectedResume, setSelectedResume] = useState(null);
@@ -38,7 +39,12 @@ export default function NewInterviewPage() {
   const [isGenerating, setIsGenerating] = useState(false);
 
   const { register, handleSubmit, watch, formState: { errors } } = useForm({
-    defaultValues: { numberOfQuestions: 10 }
+    defaultValues: {
+      numberOfQuestions: 10,
+      jobTitle: job?.jobTitle || '',
+      company: job?.company || '',
+      jobDescription: job?.jobDescription || '',
+    }
   });
 
   const jobTitle = watch('jobTitle');
@@ -51,10 +57,11 @@ export default function NewInterviewPage() {
       .then(({ data }) => {
         const list = data.resumes || [];
         setResumes(list);
-        setSelectedResume(list.find((r) => r.isDefault)?._id ?? null);
+        const chosen = list.find((r) => r._id === job?.resumeId) ?? list.find((r) => r.isDefault);
+        setSelectedResume(chosen?._id ?? null);
       })
       .catch(() => toast.error('Failed to load your resumes'));
-  }, []);
+  }, [job]);
 
   const toggleType = (type) => {
     setSelectedTypes((prev) =>
@@ -257,7 +264,7 @@ export default function NewInterviewPage() {
                       <div>
                         <p className="text-sm font-medium text-white">{r.originalName}</p>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          {r.parseStatus === 'parsed' ? '✅ Text extracted' : r.parseStatus === 'failed' ? '⚠️ Parse failed' : '⏳ Pending'}
+                          {r.parseStatus === 'parsed' ? '✅ Text extracted' : r.parseStatus === 'failed' ? '⚠️ No readable text, so the AI cannot use it' : '⏳ Pending'}
                           {r.isDefault && <span className="ml-2 badge-brand badge text-xs">Default</span>}
                         </p>
                       </div>

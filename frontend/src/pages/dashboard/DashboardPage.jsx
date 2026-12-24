@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Trophy, ClipboardList, TrendingUp, Star,
-  Plus, ChevronRight, Clock, Building2
+  Plus, ChevronRight, Clock, Building2, Target, FilePen, Globe
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { userAPI } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import {
@@ -36,7 +37,7 @@ export default function DashboardPage() {
   useEffect(() => {
     userAPI.getDashboard()
       .then(({ data }) => setStats(data.data))
-      .catch(() => {})
+      .catch(() => toast.error('Failed to load your statistics'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -151,11 +152,12 @@ export default function DashboardPage() {
       {/* Quick Actions */}
       <div className="card p-6">
         <h3 className="font-semibold text-white mb-4">Quick Actions</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           {[
             { to: '/interviews/new', icon: Plus, label: 'Create Interview', desc: 'Setup a new mock session', color: 'from-brand-600 to-violet-600' },
-            { to: '/resumes', icon: ClipboardList, label: 'Upload Resume', desc: 'Add your latest resume', color: 'from-emerald-600 to-teal-600' },
-            { to: '/sessions', icon: TrendingUp, label: 'View Progress', desc: 'Review past performance', color: 'from-amber-600 to-orange-600' },
+            { to: '/job-match', icon: Target, label: 'Match a Job', desc: 'See how your resume fits', color: 'from-emerald-600 to-teal-600' },
+            { to: '/resume-builder', icon: FilePen, label: 'Build a Resume', desc: 'Four templates, PDF download', color: 'from-amber-600 to-orange-600' },
+            { to: '/portfolio', icon: Globe, label: 'Create a Portfolio', desc: 'Your own website in 12 designs', color: 'from-rose-600 to-pink-600' },
           ].map(({ to, icon: Icon, label, desc, color }) => (
             <Link key={to} to={to}
               className="flex items-center gap-4 p-4 rounded-xl bg-surface border border-surface-border hover:border-brand-500/50 hover:bg-surface-hover transition-all group"

@@ -10,13 +10,14 @@ const PAGE_TITLES = {
   '/resumes': 'My Resumes',
   '/resume-builder': 'Resume Builder',
   '/portfolio': 'Portfolio',
+  '/job-match': 'Job Match',
   '/profile': 'Profile',
 };
 
 export default function Topbar({ onMenuClick }) {
   const { user } = useAuthStore();
   const { pathname } = useLocation();
-  const title = PAGE_TITLES[pathname] || (pathname.startsWith('/resume-builder/') && 'Edit Resume') || (pathname.startsWith('/portfolio/') && 'Edit Portfolio') || 'AI Interview';
+  const title = PAGE_TITLES[pathname] || (pathname.startsWith('/resume-builder/') && 'Edit Resume') || (pathname.startsWith('/portfolio/') && 'Edit Portfolio') || (pathname.startsWith('/job-match/') && 'Job Match') || 'AI Interview';
 
   return (
     <header className="h-16 bg-surface-card border-b border-surface-border flex items-center justify-between px-6 flex-shrink-0">

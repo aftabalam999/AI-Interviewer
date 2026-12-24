@@ -1,6 +1,6 @@
 import { Outlet } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { BrainCircuit } from 'lucide-react';
+import { BrainCircuit, CheckCircle } from 'lucide-react';
 
 export default function AuthLayout() {
   return (
@@ -35,19 +35,13 @@ export default function AuthLayout() {
             Upload your resume, input the job description, and get personalized interview questions powered by advanced AI.
           </p>
 
-          {/* Stats */}
-          <div className="mt-12 grid grid-cols-3 gap-6">
-            {[
-              { label: 'Questions Generated', value: '50K+' },
-              { label: 'Mock Interviews', value: '12K+' },
-              { label: 'Success Rate', value: '87%' },
-            ].map((stat) => (
-              <div key={stat.label} className="text-center">
-                <div className="text-2xl font-bold text-white">{stat.value}</div>
-                <div className="text-brand-300 text-xs mt-1">{stat.label}</div>
-              </div>
+          <ul className="mt-12 space-y-3 text-left max-w-sm mx-auto">
+            {['Mock interviews with feedback on every answer', 'A match score for any job description', 'A resume builder with PDF download', 'Your own portfolio website in 12 designs'].map((feature) => (
+              <li key={feature} className="flex items-center gap-3 text-brand-100">
+                <CheckCircle className="w-5 h-5 text-brand-300 flex-shrink-0" /> {feature}
+              </li>
             ))}
-          </div>
+          </ul>
         </motion.div>
       </div>
 

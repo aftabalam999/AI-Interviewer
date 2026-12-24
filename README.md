@@ -31,6 +31,7 @@ The project also includes a separate administrator console for managing users, i
 - Parse resume content with AI
 - Build a resume from four templates, or import an uploaded one, edit it with a live preview and download it as PDF
 - Turn a resume into a website with 12 animated templates: pick one from pictures, edit it with a live preview, publish it under a public link, or view and download its code
+- Compare a resume with a job description: a match score, missing requirements, better wording and a cover letter
 - Create interviews from a job title, job description, experience level, question types, question count, and optional resume
 - Generate technical, behavioral, situational, HR, and culture-fit questions
 - Run an interview session with real-time Socket.IO follow-up responses
